@@ -120,9 +120,12 @@ class AssistantEngine private constructor(context: Context) {
 
     private fun startPushToTalk() {
         if (listenJob?.isActive == true) return
-        if (!repository.handsFreeEnabled.value) {
+        // Release the microphone if the hands-free loop is using it.
+        // Do not stop the loop when hands-free is simply off.
+        if (handsFreeJob?.isActive == true || _handsFreeActive.value) {
             stopHandsFreeInternal(updateStatus = false)
         }
+        speechToText.stopListening()
         setUiState(UiState.LISTENING, "Listening")
         listenJob = scope.launch {
             try {
