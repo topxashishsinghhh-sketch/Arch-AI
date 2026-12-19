@@ -238,9 +238,13 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
             onClick = {
                 val key = apiKeyInput.trim()
                 if (key.isNotEmpty()) {
-                    viewModel.setApiKey(key)
+                    val saved = viewModel.setApiKey(key)
                     apiKeyInput = ""
-                    keyStatus = context.getString(R.string.key_saved)
+                    keyStatus = if (saved && viewModel.hasApiKey()) {
+                        context.getString(R.string.key_saved)
+                    } else {
+                        context.getString(R.string.key_save_failed)
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -383,6 +387,10 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        FloatingWindowSection(context)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Text(
             text = stringResource(R.string.section_permissions),
             style = MaterialTheme.typography.titleMedium,
@@ -428,6 +436,65 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(24.dp))
     }
+}
+
+@Composable
+fun FloatingWindowSection(context: android.content.Context) {
+    var running by remember { mutableStateOf(FloatingAssistantService.isRunning) }
+    val overlayLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            startFloating(context)
+            running = true
+        }
+    }
+
+    Text(
+        text = stringResource(R.string.section_floating),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
+    Text(
+        text = stringResource(R.string.floating_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
+    Button(
+        onClick = {
+            if (running) {
+                context.stopService(Intent(context, FloatingAssistantService::class.java))
+                running = false
+            } else if (Settings.canDrawOverlays(context)) {
+                startFloating(context)
+                running = true
+            } else {
+                try {
+                    overlayLauncher.launch(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                    )
+                } catch (e: Exception) {
+                    // Device has no overlay settings screen.
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            stringResource(
+                if (running) R.string.floating_stop else R.string.floating_start
+            )
+        )
+    }
+}
+
+private fun startFloating(context: android.content.Context) {
+    val intent = Intent(context, FloatingAssistantService::class.java)
+    ContextCompat.startForegroundService(context, intent)
 }
 
 @OptIn(ExperimentalPermissionsApi::class)

@@ -26,6 +26,7 @@
     <string name="gemini_key_label">Gemini API key</string>
     <string name="save_key">Save API Key</string>
     <string name="key_saved">API key saved on this device (encrypted)</string>
+    <string name="key_save_failed">Could not save the API key. Please try again.</string>
     <string name="no_key">No API key set</string>
     <string name="section_hands_free">Hands-Free</string>
     <string name="hands_free_mode_wake">Hands-free mode (wake word)</string>
@@ -41,6 +42,15 @@
     <string name="delete_note">Clears conversations, settings, and the stored API key</string>
     <string name="direct_calling">Direct Calling (ACTION_CALL)</string>
     <string name="direct_calling_note">Needs phone permission. Without it, the dialer opens instead.</string>
+    <string name="section_floating">Floating Window</string>
+    <string name="floating_note">Shows a small button over other apps. Tap it to open the assistant.</string>
+    <string name="floating_start">Start Floating Window</string>
+    <string name="floating_stop">Stop Floating Window</string>
+    <string name="floating_hint">Tap the mic and speak.</string>
+    <string name="floating_minimize">Minimize</string>
+    <string name="floating_close">Close</string>
+    <string name="floating_notification_text">Floating button is on</string>
+
     <string name="section_permissions">Permissions</string>
     <string name="perm_microphone">Microphone</string>
     <string name="perm_contacts">Contacts</string>
