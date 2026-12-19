@@ -1,56 +1,79 @@
 package com.example.voiceassistant
 
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.Assert.*
 
 class CommandRouterTest {
-    
+
+    private val router = CommandRouter()
+
     @Test
-    fun testOpenAppCommand() {
-        // Test would require Android context, but we can test parsing logic
-        val router = CommandRouter(android.app.Application())
-        // This is a basic structure test
-        assertNotNull(router)
+    fun opensKnownApp() {
+        assertTrue(router.match("Open YouTube") is OpenAppCommand)
+        assertTrue(router.match("open whatsapp") is OpenAppCommand)
     }
-    
+
     @Test
-    fun testTimeCommand() {
-        val cmd = TimeDateCommand()
-        assertTrue(cmd.matches("what time is it"))
-        assertTrue(cmd.matches("tell me the time"))
+    fun opensSettingsNotApp() {
+        assertTrue(router.match("Open Wi-Fi settings") is SettingsCommand)
+        assertTrue(router.match("open bluetooth settings") is SettingsCommand)
     }
-    
+
     @Test
-    fun testDateCommand() {
-        val cmd = TimeDateCommand()
-        assertTrue(cmd.matches("what is today's date"))
+    fun timeAndDateQuestions() {
+        assertTrue(router.match("What time is it?") is TimeDateCommand)
+        assertTrue(router.match("What is today's date?") is TimeDateCommand)
+        assertTrue(router.match("Tell me the time") is TimeDateCommand)
     }
-    
+
     @Test
-    fun testWebSearchCommand() {
-        val cmd = WebSearchCommand()
-        assertTrue(cmd.matches("search for android tutorials"))
-        assertFalse(cmd.matches("look up something"))
+    fun generalQuestionsGoToAi() {
+        assertNull(router.match("What is the best time to visit Paris?"))
+        assertNull(router.match("Tell me a joke"))
+        assertNull(router.match("What's the capital of France?"))
+        assertNull(router.match("How do I make pasta?"))
     }
-    
+
     @Test
-    fun testFlashlightCommand() {
-        val cmd = FlashlightCommand(android.app.Application())
-        assertTrue(cmd.matches("turn on flashlight"))
-        assertTrue(cmd.matches("torch off"))
+    fun webSearch() {
+        assertTrue(router.match("Search for Android tutorials") is WebSearchCommand)
+        assertNull(router.match("look up something"))
     }
-    
+
     @Test
-    fun testVolumeCommand() {
-        val cmd = VolumeCommand(android.app.Application())
-        assertTrue(cmd.matches("volume up"))
-        assertTrue(cmd.matches("turn volume down"))
+    fun callAndSms() {
+        assertTrue(router.match("Call 1234567890") is CallCommand)
+        assertTrue(router.match("Call Mom") is CallCommand)
+        assertTrue(router.match("Send a message to John") is SmsCommand)
+        assertTrue(router.match("Text John saying hello") is SmsCommand)
     }
-    
+
     @Test
-    fun testSettingsCommand() {
-        val cmd = SettingsCommand()
-        assertTrue(cmd.matches("open wifi settings"))
-        assertTrue(cmd.matches("bluetooth settings"))
+    fun alarmAndTimer() {
+        assertTrue(router.match("Set an alarm for 7 AM") is AlarmTimerCommand)
+        assertTrue(router.match("Set a timer for 10 minutes") is AlarmTimerCommand)
+    }
+
+    @Test
+    fun flashlightAndVolume() {
+        assertTrue(router.match("Turn flashlight on") is FlashlightCommand)
+        assertTrue(router.match("torch off") is FlashlightCommand)
+        assertTrue(router.match("Volume up") is VolumeCommand)
+        assertTrue(router.match("turn volume down") is VolumeCommand)
+    }
+
+    @Test
+    fun remindersAndUrls() {
+        assertTrue(router.match("Remind me to call mom at 7 pm") is ReminderCommand)
+        assertTrue(router.match("what is my next alarm") is ReminderCommand)
+        assertTrue(router.match("open example.com") is OpenUrlCommand)
+        assertTrue(router.match("Set an alarm for 7 AM") is AlarmTimerCommand)
+    }
+
+    @Test
+    fun unknownTextIsNotACommand() {
+        assertNull(router.match("hello"))
+        assertNull(router.match(""))
     }
 }

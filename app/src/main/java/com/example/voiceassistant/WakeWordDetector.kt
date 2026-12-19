@@ -1,7 +1,8 @@
 package com.example.voiceassistant
 
 interface WakeWordDetector {
-    fun start()
+    /** Starts listening. Returns true when the detector started, false when it failed. */
+    fun start(): Boolean
     fun stop()
     fun setOnWakeWordDetectedListener(listener: () -> Unit)
 }

@@ -1,8 +1,7 @@
-package com.example.voiceassistant
+package com.example.voiceassistant.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import java.util.Date
 
 @Entity(tableName = "conversations")
 data class Conversation(

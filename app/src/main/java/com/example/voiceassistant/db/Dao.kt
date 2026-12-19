@@ -9,13 +9,13 @@ import kotlinx.coroutines.flow.Flow
 interface ConversationDao {
     @Query("SELECT * FROM conversations ORDER BY timestamp DESC")
     fun getAllConversations(): Flow<List<Conversation>>
-    
+
     @Insert
     suspend fun insertConversation(conversation: Conversation): Long
-    
+
     @Query("DELETE FROM conversations WHERE id = :id")
     suspend fun deleteConversation(id: Long)
-    
+
     @Query("DELETE FROM conversations")
     suspend fun deleteAllConversations()
 }
@@ -24,10 +24,13 @@ interface ConversationDao {
 interface MessageDao {
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY timestamp ASC")
     fun getMessagesForConversation(conversationId: Long): Flow<List<MessageEntity>>
-    
+
     @Insert
     suspend fun insertMessage(message: MessageEntity)
-    
+
     @Query("DELETE FROM messages WHERE conversationId = :conversationId")
     suspend fun deleteMessagesForConversation(conversationId: Long)
+
+    @Query("DELETE FROM messages")
+    suspend fun deleteAllMessages()
 }

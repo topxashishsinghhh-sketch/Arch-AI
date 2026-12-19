@@ -1,42 +1,106 @@
 package com.example.voiceassistant
 
+import android.content.Context
+
 sealed class CommandResult {
     data class Handled(val spokenReply: String) : CommandResult()
+
+    /** The action is sensitive and needs a spoken yes/no before it runs. */
+    data class NeedsConfirmation(
+        val question: String,
+        val onConfirm: suspend () -> CommandResult
+    ) : CommandResult()
+
+    /** The command needs one more spoken answer, for example a message text or a contact choice. */
+    data class NeedsInput(
+        val question: String,
+        val onAnswer: suspend (String) -> CommandResult
+    ) : CommandResult()
+
     object NotACommand : CommandResult()
 }
 
 interface Command {
     fun matches(transcript: String): Boolean
-    suspend fun execute(transcript: String, context: android.content.Context): CommandResult
+    suspend fun execute(transcript: String, context: Context): CommandResult
 }
 
-class CommandRouter(private val context: android.content.Context) {
-    private val commands = mutableListOf<Command>()
-    
-    init {
-        // Register commands
-        commands.add(OpenAppCommand())
-        commands.add(CallCommand(context))
-        commands.add(SmsCommand())
-        commands.add(AlarmTimerCommand())
-        commands.add(FlashlightCommand(context))
-        commands.add(SettingsCommand())
-        commands.add(VolumeCommand(context))
-        commands.add(TimeDateCommand())
-        commands.add(WebSearchCommand())
-    }
-    
-    suspend fun route(transcript: String): CommandResult {
-        val normalized = transcript.lowercase().trim()
-        for (command in commands) {
-            if (command.matches(normalized)) {
-                return command.execute(transcript, context)
-            }
+enum class ConfirmationReply {
+    YES, NO, UNKNOWN;
+
+    companion object {
+        private val yesWords = listOf("yes", "yeah", "yep", "sure", "go ahead", "confirm", "ok", "okay", "do it", "send it", "call it")
+        private val noWords = listOf("no", "nope", "cancel", "stop", "don't", "dont", "abort", "never mind", "nevermind")
+
+        fun parse(transcript: String?): ConfirmationReply {
+            val t = transcript?.lowercase()?.trim().orEmpty()
+            if (t.isEmpty()) return UNKNOWN
+            if (noWords.any { containsWord(t, it) }) return NO
+            if (yesWords.any { containsWord(t, it) }) return YES
+            return UNKNOWN
         }
-        return CommandResult.NotACommand
+
+        private fun containsWord(text: String, word: String): Boolean =
+            Regex("(^|\\s)${Regex.escape(word)}(\\s|$|[,.!?])").containsMatchIn(text)
     }
-    
+}
+
+class CommandRouter(
+    private val context: Context? = null,
+    private val directCalling: () -> Boolean = { false }
+) {
+    private val commands = mutableListOf<Command>()
+
+    init {
+        // Order matters: more specific commands are checked first.
+        commands.add(WebSearchCommand())
+        commands.add(TimeDateCommand())
+        commands.add(CallCommand(directCalling))
+        commands.add(SmsCommand())
+        commands.add(ReminderCommand())
+        commands.add(AlarmTimerCommand())
+        commands.add(FlashlightCommand())
+        commands.add(VolumeCommand())
+        commands.add(SettingsCommand())
+        commands.add(OpenUrlCommand())
+        commands.add(OpenAppCommand())
+    }
+
+    fun match(transcript: String): Command? {
+        val normalized = normalize(transcript)
+        if (normalized.isEmpty()) return null
+        return commands.firstOrNull { it.matches(normalized) }
+    }
+
+    suspend fun route(transcript: String): CommandResult {
+        val command = match(transcript) ?: return CommandResult.NotACommand
+        val ctx = context ?: return CommandResult.NotACommand
+        return command.execute(transcript.trim(), ctx)
+    }
+
     fun addCommand(command: Command) {
-        commands.add(0, command) // Add to front for priority
+        commands.add(0, command)
+    }
+
+    companion object {
+        fun normalize(transcript: String): String =
+            transcript.lowercase().trim().replace(Regex("\\s+"), " ")
+
+        /** Words that cancel a pending question without touching the phone. */
+        fun isCancelPhrase(transcript: String): Boolean {
+            val t = transcript.lowercase().trim().trimEnd('.', '!', '?')
+            return t == "stop" || t == "cancel" || t == "never mind" || t == "nevermind" ||
+                t == "forget it" || t == "be quiet" || t == "quiet"
+        }
+    }
+}
+
+/** Removes a leading prefix without caring about upper/lower case. */
+internal fun stripPrefixIgnoreCase(transcript: String, prefix: String): String {
+    val trimmed = transcript.trim()
+    return if (trimmed.startsWith(prefix, ignoreCase = true)) {
+        trimmed.substring(prefix.length).trim()
+    } else {
+        trimmed
     }
 }

@@ -1,6 +1,5 @@
 package com.example.voiceassistant
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,21 +23,29 @@ import androidx.compose.ui.unit.dp
 class OnboardingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val repository = AssistantRepository.getInstance(this)
+        if (repository.onboardingDone()) {
+            openMain()
+            return
+        }
         setContent {
-            MaterialTheme {
+            ArchTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     OnboardingScreen {
-                        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                        prefs.edit().putBoolean("onboarding_done", true).apply()
-                        startActivity(Intent(this, MainActivity::class.java))
-                        finish()
+                        repository.markOnboardingDone()
+                        openMain()
                     }
                 }
             }
         }
+    }
+
+    private fun openMain() {
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
     }
 }
 
@@ -57,20 +64,20 @@ fun OnboardingScreen(onComplete: () -> Unit) {
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(bottom = 24.dp)
         )
-        
+
         Text(
             text = "Privacy & Data Policy",
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 16.dp)
         )
-        
+
         Text(
-            text = "What We Collect:\n• Voice input (processed in real-time, never stored as audio)\n• Transcripts (only if conversation history is enabled)\n• Commands executed on your device\n\nWhat We Don't Collect:\n• We do NOT store your voice recordings\n• We do NOT use tracking cookies or third-party analytics\n• We do NOT sell your personal data\n• We do NOT share your conversations with advertisers\n\nData Processing:\n• Microphone access is used solely for voice commands\n• AI queries are sent to the configured API provider only when needed\n• All on-device commands (calls, apps, alarms, etc.) never leave your device\n• API keys are stored locally and never transmitted to our servers\n\nYour Rights:\n• Disable history anytime in Settings\n• Delete all data with one tap\n• Revoke permissions at any system level\n• Use offline commands without any data transmission",
+            text = "What We Collect:\n• Voice input (processed in real-time, never stored as audio)\n• Transcripts (only if conversation history is enabled)\n• Commands executed on your device\n\nWhat We Don't Collect:\n• We do NOT store your voice recordings\n• We do NOT use tracking cookies or third-party analytics\n• We do NOT sell your personal data\n• We do NOT share your conversations with advertisers\n\nData Processing:\n• Microphone access is used solely for voice commands\n• AI queries are sent to the configured API provider only when needed\n• All on-device commands (calls, apps, alarms, etc.) never leave your device\n• Your API key is stored encrypted on this device and never sent anywhere else\n\nYour Rights:\n• Turn history on or off in Settings\n• Delete all data with one tap\n• Revoke permissions at any system level\n• Use offline commands without any data transmission",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Start,
             modifier = Modifier.padding(bottom = 32.dp)
         )
-        
+
         Button(onClick = onComplete) {
             Text("I Understand & Agree")
         }

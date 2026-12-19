@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,36 +7,52 @@ plugins {
     id("kotlin-kapt")
 }
 
+val localProps = Properties()
+rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { localProps.load(it) }
+val modelNameValue = localProps.getProperty("MODEL_NAME") ?: "gemini-1.5-flash"
+val porcupineKeyValue = localProps.getProperty("PORCUPINE_ACCESS_KEY") ?: ""
+
+val keystoreProps = Properties()
+rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { keystoreProps.load(it) }
+
 android {
     namespace = "com.example.voiceassistant"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.voiceassistant"
+        applicationId = "com.arch.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
-        
-        val localProperties = com.android.build.gradle.internal.cxx.configure.gradleLocalProperties(rootDir)
-        val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY") ?: ""
-        val modelName = localProperties.getProperty("MODEL_NAME") ?: "gemini-1.5-flash"
-        val porcupineKey = localProperties.getProperty("PORCUPINE_ACCESS_KEY") ?: ""
-        val cloudTtsKey = localProperties.getProperty("CLOUD_TTS_KEY") ?: ""
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
-        buildConfigField("String", "MODEL_NAME", "\"$modelName\"")
-        buildConfigField("String", "PORCUPINE_ACCESS_KEY", "\"$porcupineKey\"")
-        buildConfigField("String", "CLOUD_TTS_KEY", "\"$cloudTtsKey\"")
+
+        // The Gemini API key is NOT built into the app. The user enters it in Settings
+        // and it is stored encrypted on the device.
+        buildConfigField("String", "MODEL_NAME", "\"$modelNameValue\"")
+        buildConfigField("String", "PORCUPINE_ACCESS_KEY", "\"$porcupineKeyValue\"")
+    }
+
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -71,25 +89,21 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    
+
     implementation("com.google.accompanist:accompanist-permissions:0.34.0")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
-    
+
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
-    
+
     implementation("ai.picovoice:porcupine-android:3.0.1")
-    
+
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-sse:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
-    
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    
-    implementation("androidx.core:core-splashscreen:1.0.1")
-    
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

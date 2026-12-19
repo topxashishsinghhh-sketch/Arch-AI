@@ -2,14 +2,17 @@ package com.example.voiceassistant
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,19 +25,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,40 +54,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 
+@Composable
+fun ArchTheme(content: @Composable () -> Unit) {
+    val colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
+    MaterialTheme(colorScheme = colorScheme, content = content)
+}
+
 class MainActivity : ComponentActivity() {
-    
+
     private val viewModel: VoiceViewModel by viewModels()
-    
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        // Handle permissions gracefully
-    }
-    
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val permissions = mutableListOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.CALL_PHONE,
-            Manifest.permission.CAMERA
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
-        }
-        requestPermissionLauncher.launch(permissions.toTypedArray())
-        
         setContent {
-            MaterialTheme {
+            ArchTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -95,14 +96,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun VoiceAssistantApp(viewModel: VoiceViewModel) {
     var showSettings by remember { mutableStateOf(false) }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Voice Assistant") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     Button(onClick = { showSettings = !showSettings }) {
-                        Text(if (showSettings) "Chat" else "Settings")
+                        Text(
+                            stringResource(
+                                if (showSettings) R.string.title_chat else R.string.title_settings
+                            )
+                        )
                     }
                 }
             )
@@ -117,164 +122,335 @@ fun VoiceAssistantApp(viewModel: VoiceViewModel) {
 }
 
 @Composable
+fun HandsFreeSwitch(viewModel: VoiceViewModel) {
+    val context = LocalContext.current
+    val handsFreeEnabled by viewModel.handsFreeEnabled.collectAsState()
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result[Manifest.permission.RECORD_AUDIO] == true) {
+            viewModel.setHandsFreeEnabled(true, context)
+        }
+    }
+
+    Switch(
+        checked = handsFreeEnabled,
+        onCheckedChange = { checked ->
+            if (!checked) {
+                viewModel.setHandsFreeEnabled(false, context)
+            } else {
+                val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    needed.add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                val missing = needed.filter {
+                    ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                }
+                if (missing.isEmpty()) {
+                    viewModel.setHandsFreeEnabled(true, context)
+                } else {
+                    launcher.launch(missing.toTypedArray())
+                }
+            }
+        },
+        modifier = Modifier.semantics {
+            contentDescription = "Hands-free mode"
+        }
+    )
+}
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+fun PermissionRow(label: String, permission: String) {
+    val permissionState = rememberPermissionState(permission)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label)
+        if (permissionState.status.isGranted) {
+            Text(stringResource(R.string.granted), color = Color(0xFF2E7D32))
+        } else {
+            Button(onClick = { permissionState.launchPermissionRequest() }) {
+                Text(stringResource(R.string.grant))
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val directCallingEnabled by viewModel.directCallingEnabled.collectAsState()
-    val handsFreeEnabled by viewModel.handsFreeEnabled.collectAsState()
     val followUpEnabled by viewModel.followUpEnabled.collectAsState()
     val earconEnabled by viewModel.earconEnabled.collectAsState()
-    var sensitivity by remember { mutableStateOf(0.5f) }
-    
+    val sensitivity by viewModel.sensitivity.collectAsState()
+    val historyEnabled by viewModel.historyEnabled.collectAsState()
+    var sensitivityValue by remember(sensitivity) { mutableStateOf(sensitivity) }
+
+    var apiKeyInput by remember { mutableStateOf("") }
+    var keyStatus by remember {
+        mutableStateOf(
+            if (viewModel.hasApiKey()) {
+                context.getString(R.string.key_saved)
+            } else {
+                context.getString(R.string.no_key)
+            }
+        )
+    }
+    val wakeWord = viewModel.wakeWordLabel()
+    val wakeLabel = stringResource(R.string.wake_word_label, wakeWord)
+    val sensitivityLabel = stringResource(
+        R.string.sensitivity_label,
+        "%.2f".format(sensitivityValue)
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(16.dp)
+            .verticalScroll(rememberScrollState())
     ) {
         Text(
-            text = "Settings",
+            text = stringResource(R.string.title_settings),
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(bottom = 24.dp)
+            modifier = Modifier.padding(bottom = 16.dp)
         )
-        
+
         Text(
-            text = "Hands-Free",
+            text = stringResource(R.string.section_ai),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        OutlinedTextField(
+            value = apiKeyInput,
+            onValueChange = { apiKeyInput = it },
+            label = { Text(stringResource(R.string.gemini_key_label)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                val key = apiKeyInput.trim()
+                if (key.isNotEmpty()) {
+                    viewModel.setApiKey(key)
+                    apiKeyInput = ""
+                    keyStatus = context.getString(R.string.key_saved)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Hands-free mode (wake word)")
-            Switch(
-                checked = handsFreeEnabled,
-                onCheckedChange = { viewModel.setHandsFreeEnabled(it, context) }
-            )
+            Text(stringResource(R.string.save_key))
         }
-        
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = keyStatus,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = stringResource(R.string.section_hands_free),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Follow-up window")
+            Text(stringResource(R.string.hands_free_mode_wake))
+            HandsFreeSwitch(viewModel)
+        }
+        Text(
+            text = wakeLabel,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = stringResource(R.string.wake_word_custom_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.follow_up_window))
             Switch(
                 checked = followUpEnabled,
                 onCheckedChange = { viewModel.setFollowUpEnabled(it) }
             )
         }
-        
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Earcon on wake word")
+            Text(stringResource(R.string.earcon_wake))
             Switch(
                 checked = earconEnabled,
                 onCheckedChange = { viewModel.setEarconEnabled(it) }
             )
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Text("Wake word sensitivity")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(sensitivityLabel)
         Slider(
-            value = sensitivity,
-            onValueChange = { sensitivity = it },
-            valueRange = 0f..1f,
-            modifier = Modifier.fillMaxWidth()
+            value = sensitivityValue,
+            onValueChange = { sensitivityValue = it },
+            onValueChangeFinished = { viewModel.setSensitivity(sensitivityValue) },
+            valueRange = 0.1f..0.9f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = sensitivityLabel }
         )
-        
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Text(
-            text = "Privacy & Security",
+            text = stringResource(R.string.section_privacy),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        
-        Button(
-            onClick = {
-                // Delete all data
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Delete All My Data")
-        }
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Text(
-            text = "Clears conversations, settings, and cached data",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.Gray
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Direct Calling (ACTION_CALL)")
+            Text(stringResource(R.string.save_history))
+            Switch(
+                checked = historyEnabled,
+                onCheckedChange = { viewModel.setHistoryEnabled(it) }
+            )
+        }
+        Text(
+            text = stringResource(R.string.history_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                viewModel.deleteAllData(context)
+                apiKeyInput = ""
+                keyStatus = context.getString(R.string.no_key)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.delete_all))
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.delete_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.direct_calling))
             Switch(
                 checked = directCallingEnabled,
                 onCheckedChange = { viewModel.setDirectCalling(it) }
             )
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
         Text(
-            text = "Battery Optimization",
+            text = stringResource(R.string.direct_calling_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.section_permissions),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        
+        PermissionRow(stringResource(R.string.perm_microphone), Manifest.permission.RECORD_AUDIO)
+        PermissionRow(stringResource(R.string.perm_contacts), Manifest.permission.READ_CONTACTS)
+        PermissionRow(stringResource(R.string.perm_phone), Manifest.permission.CALL_PHONE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PermissionRow(stringResource(R.string.perm_notifications), Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.section_battery),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
         Button(
             onClick = {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:${context.packageName}")
+                try {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    // Ignore if the device does not support this screen.
                 }
-                context.startActivity(intent)
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Disable Battery Optimization")
+            Text(stringResource(R.string.disable_battery))
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         Text(
-            text = "For better hands-free reliability, disable battery optimization",
+            text = stringResource(R.string.battery_note),
             style = MaterialTheme.typography.bodySmall,
-            color = Color.Gray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val messages by viewModel.messages.collectAsState()
     val statusText by viewModel.statusText.collectAsState()
-    val confirmationState by viewModel.confirmationState.collectAsState()
+    val prompt by viewModel.prompt.collectAsState()
+    val partialAnswer by viewModel.partialAnswer.collectAsState()
     val handsFreeEnabled by viewModel.handsFreeEnabled.collectAsState()
     val assistantState by viewModel.assistantState.collectAsState()
     val listState = rememberLazyListState()
-    
+
     val audioPermissionState = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
-    
+    val wakeWord = viewModel.wakeWordLabel()
+
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
         }
     }
-    
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -286,46 +462,104 @@ fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifie
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Hands-free mode")
-            Switch(
-                checked = handsFreeEnabled,
-                onCheckedChange = { viewModel.setHandsFreeEnabled(it, context) }
-            )
+            Text(stringResource(R.string.hands_free_mode))
+            HandsFreeSwitch(viewModel)
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         Text(
-            text = if (handsFreeEnabled) "Service: ${assistantState.name}" else statusText,
+            text = if (handsFreeEnabled) {
+                stringResource(R.string.service_state, assistantState.name)
+            } else {
+                statusText
+            },
             style = MaterialTheme.typography.bodyLarge,
             color = when {
-                handsFreeEnabled && assistantState.name == "LISTENING" -> Color.Red
-                handsFreeEnabled && assistantState.name == "THINKING" -> Color.Blue
-                handsFreeEnabled && assistantState.name == "SPEAKING" -> Color.Green
-                handsFreeEnabled && assistantState.name == "WAKE_LISTENING" -> Color.Orange
-                uiState is VoiceViewModel.UiState.Listening -> Color.Red
-                uiState is VoiceViewModel.UiState.Thinking -> Color.Blue
-                uiState is VoiceViewModel.UiState.Speaking -> Color.Green
-                else -> Color.Gray
+                handsFreeEnabled && assistantState == AssistantState.LISTENING -> Color.Red
+                handsFreeEnabled && assistantState == AssistantState.THINKING -> Color.Blue
+                handsFreeEnabled && assistantState == AssistantState.SPEAKING -> Color(0xFF2E7D32)
+                handsFreeEnabled && assistantState == AssistantState.WAKE_LISTENING -> Color(0xFFEF6C00)
+                uiState is AssistantEngine.UiState.LISTENING -> Color.Red
+                uiState is AssistantEngine.UiState.THINKING -> Color.Blue
+                uiState is AssistantEngine.UiState.SPEAKING -> Color(0xFF2E7D32)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.padding(bottom = 16.dp)
+            modifier = Modifier
+                .padding(bottom = 4.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            textAlign = TextAlign.Center
         )
-        
-        if (confirmationState is VoiceViewModel.ConfirmationState.Pending) {
+
+        if (handsFreeEnabled && statusText.startsWith("Wake word")) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+
+        when (val currentPrompt = prompt) {
+            is AssistantEngine.Prompt.Confirm -> {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.confirmation_required),
+                        modifier = Modifier.padding(8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            is AssistantEngine.Prompt.Input -> {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.answer_question, currentPrompt.question),
+                        modifier = Modifier.padding(8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            AssistantEngine.Prompt.None -> Unit
+        }
+
+        if (uiState is AssistantEngine.UiState.THINKING && partialAnswer.isNotBlank()) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Yellow.copy(alpha = 0.3f))
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
             ) {
                 Text(
-                    text = "⚠️ Confirmation required - say yes or no",
-                    modifier = Modifier.padding(8.dp),
-                    textAlign = TextAlign.Center
+                    text = partialAnswer,
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .semantics {
+                            contentDescription = "Answer so far"
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -338,62 +572,75 @@ fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifie
                 ChatMessageItem(message = message)
             }
         }
-        
+
         if (!audioPermissionState.status.isGranted) {
             Text(
-                text = "Microphone permission required",
-                color = Color.Red,
+                text = stringResource(R.string.mic_permission_required),
+                color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             Button(
                 onClick = { audioPermissionState.launchPermissionRequest() }
             ) {
-                Text("Grant Permission")
+                Text(stringResource(R.string.grant_permission))
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
-        
+
         if (!handsFreeEnabled) {
+            val micDescription = when (uiState) {
+                is AssistantEngine.UiState.LISTENING, is AssistantEngine.UiState.SPEAKING ->
+                    stringResource(R.string.stop_button)
+                else -> stringResource(R.string.mic_button)
+            }
             Button(
-                onClick = { 
+                onClick = {
                     if (audioPermissionState.status.isGranted) {
                         viewModel.onMicPressed()
                     } else {
                         audioPermissionState.launchPermissionRequest()
                     }
                 },
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier
+                    .size(80.dp)
+                    .semantics { contentDescription = micDescription },
                 shape = CircleShape,
-                enabled = audioPermissionState.status.isGranted && uiState !is VoiceViewModel.UiState.Thinking
+                enabled = audioPermissionState.status.isGranted &&
+                    uiState !is AssistantEngine.UiState.THINKING
             ) {
                 Text(
                     text = when (uiState) {
-                        is VoiceViewModel.UiState.Listening -> "⏹"
-                        is VoiceViewModel.UiState.Speaking -> "⏹"
+                        is AssistantEngine.UiState.LISTENING -> "⏹"
+                        is AssistantEngine.UiState.SPEAKING -> "⏹"
                         else -> "🎤"
                     },
                     style = MaterialTheme.typography.headlineLarge
                 )
             }
-            
+
             Spacer(modifier = Modifier.height(16.dp))
-            
+
             Text(
                 text = when (uiState) {
-                    is VoiceViewModel.UiState.Idle -> if (confirmationState is VoiceViewModel.ConfirmationState.Pending) "Waiting for confirmation..." else "Tap mic to speak"
-                    is VoiceViewModel.UiState.Listening -> "Listening... Tap to stop"
-                    is VoiceViewModel.UiState.Thinking -> "Thinking..."
-                    is VoiceViewModel.UiState.Speaking -> "Speaking... Tap to stop"
+                    is AssistantEngine.UiState.IDLE ->
+                        if (prompt != AssistantEngine.Prompt.None) {
+                            stringResource(R.string.tap_mic_and_answer)
+                        } else {
+                            stringResource(R.string.tap_to_speak)
+                        }
+                    is AssistantEngine.UiState.LISTENING -> stringResource(R.string.listening_tap_stop)
+                    is AssistantEngine.UiState.THINKING -> stringResource(R.string.thinking)
+                    is AssistantEngine.UiState.SPEAKING -> stringResource(R.string.speaking_tap_stop)
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             Text(
-                text = "Say 'Hey Assistant' to activate",
+                text = stringResource(R.string.say_wake_word, wakeWord),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
