@@ -2,6 +2,11 @@
 
 All notable changes to Arc are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.2.4] - 2026-12-20
+
+### Changed
+- README rewritten to be concise and professional.
+
 ## [1.2.3] - 2026-12-20
 
 ### Changed

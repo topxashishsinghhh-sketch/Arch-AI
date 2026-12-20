@@ -64,6 +64,6 @@ Release signing: create `keystore.properties` in the project root with `storeFil
 ## Notes
 
 - Use a physical device for testing. Emulator microphones are unreliable.
-- App ID: `com.arch.assistant`. Version 1.2.3.
+- App ID: `com.arch.assistant`. Version 1.2.4.
 - Android 13 and newer need notification permission for reminders.
 - Android 14 and newer limit background microphone services. If blocked after reboot, Arc shows a "Restart Arc" button.
