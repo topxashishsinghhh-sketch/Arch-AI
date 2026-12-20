@@ -2,6 +2,11 @@
 
 All notable changes to Arc are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.2.3] - 2026-12-20
+
+### Changed
+- Onboarding no longer asks for battery optimization. Only the microphone is requested at start; battery, contacts, notifications, and overlay stay opt-in from Settings or Setup Check.
+
 ## [1.2.2] - 2026-12-20
 
 ### Changed

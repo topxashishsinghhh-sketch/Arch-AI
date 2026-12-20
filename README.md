@@ -179,6 +179,6 @@ Continuous integration runs the unit tests and builds the debug APK on every pus
 - Brightness uses `WRITE_SETTINGS`, Do Not Disturb uses `ACCESS_NOTIFICATION_POLICY`, and notification reading uses a notification listener service. These are special accesses that the user turns on in system settings. Setup Check has one row for each.
 - Porcupine needs internet for activation, then works offline.
 - Disable battery optimization for reliable background operation.
-- App ID: `com.arch.assistant`. Version 1.2.2.
+- App ID: `com.arch.assistant`. Version 1.2.3.
 - Android 13 and newer need notification permission for reminders and service notices.
 - Android 14 and newer limit microphone services that start in the background. If Android blocks the start after a reboot, Arc tells you in the app with a **Restart Arc** button.
