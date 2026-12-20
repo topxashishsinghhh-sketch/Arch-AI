@@ -21,10 +21,11 @@ class OpenAppCommand : Command {
         val query = when {
             trimmed.lowercase().startsWith("open ") -> stripPrefixIgnoreCase(trimmed, "open ")
             else -> stripPrefixIgnoreCase(trimmed, "launch ")
-        }.lowercase()
+        }.trim().lowercase()
 
         if (query.isEmpty()) return CommandResult.Handled("Which app should I open?")
 
+        // Known apps first.
         for ((appName, packageName) in appMap) {
             if (query.contains(appName)) {
                 val intent = context.packageManager.getLaunchIntentForPackage(packageName)
@@ -32,25 +33,31 @@ class OpenAppCommand : Command {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(intent)
                     return CommandResult.Handled("Opened $appName")
-                } else {
-                    return CommandResult.Handled("$appName is not installed")
+                }
+                return CommandResult.Handled("$appName is not installed")
+            }
+        }
+
+        // Enumerate launchable apps. This works on Android 11+ because the manifest
+        // declares the MAIN/LAUNCHER query.
+        val pm = context.packageManager
+        val launchIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val resolveInfos = pm.queryIntentActivities(launchIntent, PackageManager.MATCH_ALL)
+        for (info in resolveInfos) {
+            val label = info.loadLabel(pm).toString().lowercase()
+            val packageName = info.activityInfo.packageName
+            if (label.isNotBlank() && (label.contains(query) || query.contains(label))) {
+                val intent = pm.getLaunchIntentForPackage(packageName)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    return CommandResult.Handled("Opened ${info.loadLabel(pm)}")
                 }
             }
         }
 
-        val pm = context.packageManager
-        val installedApps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-        for (app in installedApps) {
-            val label = pm.getApplicationLabel(app).toString().lowercase()
-            if (label.isNotBlank() && (label.contains(query) || query.contains(label))) {
-                val intent = pm.getLaunchIntentForPackage(app.packageName)
-                if (intent != null) {
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(intent)
-                    return CommandResult.Handled("Opened ${pm.getApplicationLabel(app)}")
-                }
-            }
-        }
         return CommandResult.Handled("App not found")
     }
 }

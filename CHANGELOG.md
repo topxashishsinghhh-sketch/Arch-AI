@@ -2,6 +2,19 @@
 
 All notable changes to Arc are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.2.5] - 2026-12-20
+
+### Changed
+- App opening now lists launchable apps on Android 11 and newer.
+- Floating bubble now starts listening when you tap it (when hands-free mode is off).
+- Settings now explains hands-free mode.
+- Chat screen now shows a welcome card when there are no messages.
+- Launcher icon updated with a microphone and sound waves.
+
+### Fixed
+- Floating panel text input focus handling improved.
+
+
 ## [1.2.4] - 2026-12-20
 
 ### Changed

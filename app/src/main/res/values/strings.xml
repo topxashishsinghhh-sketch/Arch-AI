@@ -32,6 +32,7 @@
     <string name="hands_free_mode_wake">Hands-free mode (wake word)</string>
     <string name="wake_word_label">Wake word: \"%1$s\"</string>
     <string name="wake_word_custom_hint">Say the wake phrase to start a command. It runs on this phone with the speech recognizer. Change the name below if you want.</string>
+    <string name="hands_free_help">Hands-free mode keeps Arc listening for the wake word in the background. Say the wake phrase, then speak your command. Arc opens the floating panel and starts listening. Turn it off when you do not need it to save battery.</string>
     <string name="wake_word_name_label">Wake word name</string>
     <string name="wake_word_name_hint">Example: Arc. Then say \"Hey Arc\" or just \"Arc\". With hands-free mode on, this opens the floating panel and starts listening from any app.</string>
     <string name="save_wake_word">Save Wake Word</string>

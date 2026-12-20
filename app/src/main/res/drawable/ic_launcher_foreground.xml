@@ -3,10 +3,37 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Microphone capsule -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,34a9,9 0 0,1 9,9v13a9,9 0 0,1 -18,0V43a9,9 0 0,1 9,-9z" />
+        android:pathData="M54,32a10,10 0 0,1 10,10v14a10,10 0 0,1 -20,0V42a10,10 0 0,1 10,-10z" />
+    <!-- Stand -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M35,54h5a14,14 0 0,0 28,0h5a19,19 0 0,1 -16.5,18.8V78h8.5v5h-22v-5h8.5v-5.2A19,19 0 0,1 35,54z" />
+        android:pathData="M34,56h6a14,14 0 0,0 28,0h6a20,20 0 0,1 -17,19.7V80h9v5H42v-5h9v-4.3A20,20 0 0,1 34,56z" />
+    <!-- Sound waves -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M40,44 Q34,52 40,60" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M68,44 Q74,52 68,60" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M33,40 Q24,52 33,64" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M75,40 Q84,52 75,64" />
 </vector>

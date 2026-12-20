@@ -222,8 +222,8 @@ class FloatingAssistantService : Service() {
     private fun buildBubble(): View {
         val primary = ContextCompat.getColor(this, R.color.floating_primary)
         val bubble = TextView(this).apply {
-            text = "A"
-            textSize = 22f
+            text = "🎤"
+            textSize = 20f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             background = circularBackground(primary)
@@ -238,7 +238,17 @@ class FloatingAssistantService : Service() {
                 y = screenH / 3
             }.also { bubbleParams = it }
         }
-        makeDraggable(bubble, params) { showPanel() }
+        makeDraggable(bubble, params) {
+            showPanel()
+            val micGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (micGranted && !engine.handsFreeActive.value &&
+                engine.uiState.value == AssistantEngine.UiState.IDLE
+            ) {
+                engine.onMicPressed()
+            }
+        }
         return bubble
     }
 
