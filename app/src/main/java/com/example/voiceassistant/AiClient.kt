@@ -80,7 +80,7 @@ class AiClient(
     private val conversationHistory = mutableListOf<ChatTurn>()
 
     private val systemPrompt =
-        "You are Arch, a concise voice assistant on a phone. Reply in 1-3 short sentences suitable for speaking aloud. " +
+        "You are Arc, a concise voice assistant on a phone. Reply in 1-3 short sentences suitable for speaking aloud. " +
             "Do not use markdown, lists, or emoji."
 
     /**

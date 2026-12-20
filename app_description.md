@@ -1,6 +1,6 @@
-**Arch – Your Privacy-First Hands-Free Voice Assistant**
+**Arc – Your Privacy-First Hands-Free Voice Assistant**
 
-Arch is a fast, secure, and privacy-focused Android voice assistant that puts you in complete control. No tracking, no cookies, no data mining - just your voice, your device, your way.
+Arc is a fast, secure, and privacy-focused Android voice assistant that puts you in complete control. No tracking, no cookies, no data mining - just your voice, your device, your way.
 
 ### Core Principles
 
@@ -11,13 +11,15 @@ Arch is a fast, secure, and privacy-focused Android voice assistant that puts yo
 
 ### Key Features
 
-- **Hands-Free Operation** - Activate with "Hey Arch" or tap the mic. Works in the background with screen off.
+- **Hands-Free Operation** - Activate with "Hey Arc" or tap the mic. The wake word opens the floating panel over other apps and starts listening.
+- **Floating Assistant** - A small button over other apps opens a panel with the status, the last reply, and the mic button.
 - **Smart Device Control** - Make calls, send messages, open apps, set alarms/timers, control flashlight, adjust volume, and access settings.
 - **Natural Conversations** - Human-like responses optimized for speaking aloud, just like Siri or Gemini.
 - **Intelligent Routing** - On-device commands execute instantly offline. Complex queries go to AI only when needed.
 - **Voice Confirmation** - Sensitive actions like calls and messages always require explicit voice confirmation.
 - **Offline Capable** - Control your device even without internet. You'll be notified when connectivity is needed.
-- **Encrypted & Local Storage** - API keys stored securely on-device. Conversation history (if enabled) stays in your device's encrypted database.
+- **Secure Storage** - API keys are encrypted with the Android Keystore. Conversation history (if enabled) stays in a local database on your device, stored encrypted with the Android Keystore. You can lock Settings with a PIN. Phone backups are off.
+- **Setup Check** - One screen shows what works and what needs a permission, with fix and test buttons.
 
 ### Privacy Guarantees
 
@@ -27,4 +29,4 @@ Arch is a fast, secure, and privacy-focused Android voice assistant that puts yo
 - **Right to Delete** - One-tap deletion of all local data anytime
 - **No Hidden Tracking** - Open about permissions and data usage
 
-**Speak freely. Stay private. Arch gets it done.**
+**Speak freely. Stay private. Arc gets it done.**

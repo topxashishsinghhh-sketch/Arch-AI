@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: VoiceViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.checkServiceHealth(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -89,6 +96,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        handleAssistIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAssistIntent(intent)
+    }
+
+    /** Long press on Home or the power button starts Arc with ACTION_ASSIST. */
+    private fun handleAssistIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_ASSIST) return
+        val micGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (micGranted && !viewModel.handsFreeEnabled.value) {
+            viewModel.onMicPressed()
+        }
+        intent.action = null
     }
 }
 
@@ -96,13 +122,21 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun VoiceAssistantApp(viewModel: VoiceViewModel) {
     var showSettings by remember { mutableStateOf(false) }
+    var showSetup by remember { mutableStateOf(false) }
+    val lockEnabled by viewModel.settingsLockEnabled.collectAsState()
+    // True after the correct PIN is entered. Going back to Chat locks Settings again.
+    var settingsUnlocked by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    Button(onClick = { showSettings = !showSettings }) {
+                    Button(onClick = {
+                        showSettings = !showSettings
+                        showSetup = false
+                        if (!showSettings) settingsUnlocked = false
+                    }) {
                         Text(
                             stringResource(
                                 if (showSettings) R.string.title_chat else R.string.title_settings
@@ -113,10 +147,96 @@ fun VoiceAssistantApp(viewModel: VoiceViewModel) {
             )
         }
     ) { paddingValues ->
-        if (showSettings) {
-            SettingsScreen(viewModel, Modifier.padding(paddingValues))
-        } else {
+        if (!showSettings) {
             VoiceAssistantScreen(viewModel, Modifier.padding(paddingValues))
+        } else if (lockEnabled && !settingsUnlocked) {
+            SettingsLockScreen(
+                viewModel = viewModel,
+                onUnlocked = { settingsUnlocked = true },
+                modifier = Modifier.padding(paddingValues)
+            )
+        } else if (showSetup) {
+            SetupCheckScreen(
+                viewModel = viewModel,
+                onBack = { showSetup = false },
+                modifier = Modifier.padding(paddingValues)
+            )
+        } else {
+            SettingsScreen(
+                viewModel = viewModel,
+                onOpenSetup = { showSetup = true },
+                modifier = Modifier.padding(paddingValues)
+            )
+        }
+    }
+}
+
+/** Asks for the Settings PIN before Settings opens. */
+@Composable
+fun SettingsLockScreen(
+    viewModel: VoiceViewModel,
+    onUnlocked: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "🔒",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+        Text(
+            text = stringResource(R.string.settings_locked_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Text(
+            text = stringResource(R.string.settings_locked_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { pin = it.filter { ch -> ch.isDigit() }.take(8) },
+            label = { Text(stringResource(R.string.pin_label)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (error.isNotBlank()) {
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = {
+                if (viewModel.verifySettingsPin(pin)) {
+                    pin = ""
+                    error = ""
+                    onUnlocked()
+                } else {
+                    error = "Wrong PIN. Try again."
+                    pin = ""
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.unlock))
         }
     }
 }
@@ -182,13 +302,18 @@ fun PermissionRow(label: String, permission: String) {
 }
 
 @Composable
-fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    viewModel: VoiceViewModel,
+    onOpenSetup: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val directCallingEnabled by viewModel.directCallingEnabled.collectAsState()
     val followUpEnabled by viewModel.followUpEnabled.collectAsState()
     val earconEnabled by viewModel.earconEnabled.collectAsState()
     val sensitivity by viewModel.sensitivity.collectAsState()
     val historyEnabled by viewModel.historyEnabled.collectAsState()
+    val pauseWakeOnScreenOff by viewModel.pauseWakeWhenScreenOff.collectAsState()
     var sensitivityValue by remember(sensitivity) { mutableStateOf(sensitivity) }
 
     var apiKeyInput by remember { mutableStateOf("") }
@@ -222,6 +347,23 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(bottom = 16.dp)
         )
+
+        ServiceIssueBanner(viewModel)
+
+        Button(
+            onClick = onOpenSetup,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.setup_open))
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.setup_check_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = stringResource(R.string.section_ai),
@@ -367,6 +509,25 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
                 .semantics { contentDescription = sensitivityLabel }
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.pause_wake_screen_off))
+                Text(
+                    text = stringResource(R.string.pause_wake_screen_off_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = pauseWakeOnScreenOff,
+                onCheckedChange = { viewModel.setPauseWakeOnScreenOff(it) }
+            )
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
@@ -410,6 +571,10 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SettingsLockSection(viewModel)
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -503,6 +668,79 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun SettingsLockSection(viewModel: VoiceViewModel) {
+    val context = LocalContext.current
+    val lockEnabled by viewModel.settingsLockEnabled.collectAsState()
+    var pinInput by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Text(
+        text = stringResource(R.string.settings_lock_title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+    Text(
+        text = stringResource(R.string.settings_lock_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (lockEnabled) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.settings_lock_on),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFF2E7D32)
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    OutlinedTextField(
+        value = pinInput,
+        onValueChange = { pinInput = it.filter { ch -> ch.isDigit() }.take(8) },
+        label = {
+            Text(stringResource(if (lockEnabled) R.string.pin_new_label else R.string.pin_label))
+        },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    Button(
+        onClick = {
+            message = if (viewModel.setSettingsPin(pinInput)) {
+                pinInput = ""
+                context.getString(R.string.pin_saved)
+            } else {
+                context.getString(R.string.pin_invalid)
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(if (lockEnabled) R.string.save_pin else R.string.set_pin))
+    }
+    if (lockEnabled) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = {
+                viewModel.clearSettingsPin()
+                pinInput = ""
+                message = context.getString(R.string.pin_removed)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.remove_pin))
+        }
+    }
+    if (message.isNotBlank()) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 fun FloatingWindowSection(context: android.content.Context) {
     var running by remember { mutableStateOf(FloatingAssistantService.isRunning) }
     val overlayLauncher = rememberLauncherForActivityResult(
@@ -528,6 +766,7 @@ fun FloatingWindowSection(context: android.content.Context) {
     Button(
         onClick = {
             if (running) {
+                AssistantRepository.getInstance(context).setFloatingEnabled(false)
                 context.stopService(Intent(context, FloatingAssistantService::class.java))
                 running = false
             } else if (Settings.canDrawOverlays(context)) {
@@ -556,9 +795,40 @@ fun FloatingWindowSection(context: android.content.Context) {
     }
 }
 
-private fun startFloating(context: android.content.Context) {
+fun startFloating(context: android.content.Context) {
+    AssistantRepository.getInstance(context).setFloatingEnabled(true)
     val intent = Intent(context, FloatingAssistantService::class.java)
     ContextCompat.startForegroundService(context, intent)
+}
+
+/** Shows a clear message and a restart button when the phone stopped a service. */
+@Composable
+fun ServiceIssueBanner(viewModel: VoiceViewModel) {
+    val issue by viewModel.serviceIssue.collectAsState()
+    if (issue == ServiceIssue.NONE) return
+    val context = LocalContext.current
+    val message = when (issue) {
+        ServiceIssue.REBOOT_FAILED -> stringResource(R.string.service_issue_reboot)
+        else -> stringResource(R.string.service_issue_stopped)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+    ) {
+        Text(
+            text = message,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = { viewModel.restartServices(context) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.restart_arc))
+        }
+    }
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -588,6 +858,8 @@ fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifie
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        ServiceIssueBanner(viewModel)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

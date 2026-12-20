@@ -79,6 +79,18 @@ class FeatureParserTest {
     }
 
     @Test
+    fun bargeInPhrases() {
+        assertEquals(BargeInAction.STOP, BargeInParser.parse("Stop"))
+        assertEquals(BargeInAction.STOP, BargeInParser.parse("quiet"))
+        assertEquals(BargeInAction.STOP, BargeInParser.parse("Be quiet!"))
+        assertEquals(BargeInAction.REPEAT, BargeInParser.parse("Repeat that"))
+        assertEquals(BargeInAction.REPEAT, BargeInParser.parse("say that again?"))
+        assertEquals(BargeInAction.NONE, BargeInParser.parse("stop the timer"))
+        assertEquals(BargeInAction.NONE, BargeInParser.parse("what is the weather"))
+        assertEquals(BargeInAction.NONE, BargeInParser.parse(""))
+    }
+
+    @Test
     fun aiErrorMessagesAreHumanReadable() {
         assertEquals("Invalid API key. Check it in Settings.", aiErrorMessageForCode(403))
         assertTrue(aiErrorMessageForCode(429).contains("busy"))

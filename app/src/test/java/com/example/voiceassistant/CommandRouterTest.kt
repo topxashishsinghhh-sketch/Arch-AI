@@ -73,6 +73,42 @@ class CommandRouterTest {
     }
 
     @Test
+    fun navigateAndYouTube() {
+        assertTrue(router.match("Navigate to Central Park") is NavigateCommand)
+        assertEquals("Central Park", NavigateParser.parse("Navigate to Central Park"))
+        assertNull(NavigateParser.parse("navigate to"))
+        assertTrue(router.match("Play Arijit Singh songs on YouTube") is YouTubeCommand)
+        assertEquals("Arijit Singh songs", YouTubeParser.parse("play Arijit Singh songs on YouTube"))
+        assertNull(YouTubeParser.parse("play some music"))
+    }
+
+    @Test
+    fun brightnessAndDoNotDisturb() {
+        assertTrue(router.match("Set brightness to 50%") is BrightnessCommand)
+        assertEquals(50, BrightnessParser.parsePercent("set brightness to 50%"))
+        assertEquals(100, BrightnessParser.parsePercent("brightness maximum"))
+        assertEquals(50, BrightnessParser.parsePercent("set brightness half"))
+        assertNull(BrightnessParser.parsePercent("brightness"))
+        assertTrue(router.match("Turn on do not disturb") is DoNotDisturbCommand)
+        assertTrue(router.match("turn off do not disturb") is DoNotDisturbCommand)
+        assertEquals(true, DoNotDisturbParser.parseEnable("Turn on do not disturb"))
+        assertEquals(false, DoNotDisturbParser.parseEnable("Turn off do not disturb"))
+        assertNull(DoNotDisturbParser.parseEnable("do not disturb"))
+    }
+
+    @Test
+    fun readNotifications() {
+        assertTrue(router.match("Read my notifications") is ReadNotificationsCommand)
+        assertTrue(router.match("check my notifications") is ReadNotificationsCommand)
+        assertNull(router.match("Turn off notifications"))
+        assertEquals("You have no notifications.", formatNotifications(emptyList()))
+        assertEquals(
+            "You have 1 notification. 1. Mom: Call me",
+            formatNotifications(listOf("Mom" to "Call me"))
+        )
+    }
+
+    @Test
     fun unknownTextIsNotACommand() {
         assertNull(router.match("hello"))
         assertNull(router.match(""))

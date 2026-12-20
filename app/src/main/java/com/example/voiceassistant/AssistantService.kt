@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -31,11 +32,13 @@ class AssistantService : Service() {
     private lateinit var engine: AssistantEngine
     private lateinit var repository: AssistantRepository
     private var observeJob: Job? = null
+    private var blockedStart = false
 
     override fun onCreate() {
         super.onCreate()
         repository = AssistantRepository.getInstance(this)
         engine = AssistantEngine.getInstance(this)
+        isRunning = true
         createNotificationChannel()
     }
 
@@ -43,11 +46,20 @@ class AssistantService : Service() {
         if (intent?.action == ACTION_STOP) {
             repository.setHandsFreeEnabled(false)
             engine.stopHandsFree()
+            repository.setServiceIssue(ServiceIssue.NONE)
             stopSelf()
             return START_NOT_STICKY
         }
 
-        startForegroundCompat(createNotification("Starting..."))
+        repository.setServiceIssue(ServiceIssue.NONE)
+        try {
+            startForegroundCompat(createNotification("Starting..."))
+        } catch (e: Exception) {
+            // Android 14 and newer can block a microphone service that starts in the background.
+            blockedStart = true
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         if (repository.handsFreeEnabled.value) {
             engine.startHandsFree()
@@ -61,7 +73,19 @@ class AssistantService : Service() {
     private fun observeStatus() {
         observeJob?.cancel()
         observeJob = serviceScope.launch {
-            repository.statusText.collect { status ->
+            combine(
+                repository.assistantState,
+                repository.handsFreeEnabled,
+                engine.screenPaused,
+                repository.wakeWordName
+            ) { state, handsFree, paused, name ->
+                WakeStatus.notificationText(
+                    handsFreeEnabled = handsFree,
+                    state = state,
+                    screenPaused = paused,
+                    wakeLabel = WakeWordMatcher.displayPhrase(name)
+                )
+            }.collect { status ->
                 updateNotification(status)
             }
         }
@@ -120,14 +144,25 @@ class AssistantService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         observeJob?.cancel()
         engine.stopHandsFree()
         serviceScope.cancel()
+        // If hands-free is still on, the system stopped this service without the user's choice.
+        if (blockedStart) {
+            repository.setServiceIssue(ServiceIssue.REBOOT_FAILED)
+        } else if (repository.handsFreeEnabled.value) {
+            repository.setServiceIssue(ServiceIssue.STOPPED)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
         const val ACTION_STOP = "STOP_SERVICE"
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
     }
 }

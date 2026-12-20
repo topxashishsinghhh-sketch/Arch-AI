@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,9 +29,12 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     val followUpEnabled = repository.followUpEnabled
     val earconEnabled = repository.earconEnabled
     val sensitivity = repository.sensitivity
+    val pauseWakeWhenScreenOff = repository.pauseWakeWhenScreenOff
     val historyEnabled = repository.historyEnabled
     val assistantState = repository.assistantState
     val wakeWordName = repository.wakeWordName
+    val serviceIssue = repository.serviceIssue
+    val settingsLockEnabled = repository.settingsLockEnabled
 
     fun onMicPressed() {
         engine.onMicPressed()
@@ -51,6 +55,15 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 context.startService(intent)
             }
+            // Start the floating window too, so the wake word can open it from any app.
+            if (Settings.canDrawOverlays(context) && !FloatingAssistantService.isRunning) {
+                val floatingIntent = Intent(context, FloatingAssistantService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(floatingIntent)
+                } else {
+                    context.startService(floatingIntent)
+                }
+            }
         } else {
             context.stopService(Intent(context, AssistantService::class.java))
             engine.stopHandsFree()
@@ -69,6 +82,10 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         repository.setSensitivity(value)
     }
 
+    fun setPauseWakeOnScreenOff(enabled: Boolean) {
+        repository.setPauseWakeWhenScreenOff(enabled)
+    }
+
     fun setHistoryEnabled(enabled: Boolean) {
         repository.setHistoryEnabled(enabled)
     }
@@ -85,6 +102,46 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setWakeWordName(name: String) {
         repository.setWakeWordName(name)
+    }
+
+    fun hasSettingsPin(): Boolean = repository.hasSettingsPin()
+
+    fun setSettingsPin(pin: String): Boolean = repository.setSettingsPin(pin)
+
+    fun verifySettingsPin(pin: String): Boolean = repository.verifySettingsPin(pin)
+
+    fun clearSettingsPin() {
+        repository.clearSettingsPin()
+    }
+
+    /** Marks an issue when a service that should run is not running. */
+    fun checkServiceHealth(context: Context) {
+        if (repository.handsFreeEnabled.value && !AssistantService.isRunning) {
+            repository.setServiceIssue(ServiceIssue.STOPPED)
+        }
+        if (repository.floatingEnabled.value && Settings.canDrawOverlays(context) &&
+            !FloatingAssistantService.isRunning
+        ) {
+            repository.setServiceIssue(ServiceIssue.STOPPED)
+        }
+    }
+
+    /** Starts hands-free mode and the floating window again, if they are enabled. */
+    fun restartServices(context: Context) {
+        repository.setServiceIssue(ServiceIssue.NONE)
+        if (repository.handsFreeEnabled.value) {
+            val intent = Intent(context, AssistantService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+        if (repository.floatingEnabled.value && Settings.canDrawOverlays(context) &&
+            !FloatingAssistantService.isRunning
+        ) {
+            startFloating(context)
+        }
     }
 
     /** Stops hands-free mode, clears history, settings, and the stored API key. */

@@ -26,6 +26,9 @@ class SpeechWakeWordDetector(
     @Volatile
     private var running = false
 
+    // Counts non-silence errors in a row so repeated failures do not drain the battery.
+    private var errorsInRow = 0
+
     override fun setOnWakeWordDetectedListener(listener: () -> Unit) {
         this.listener = listener
     }
@@ -33,6 +36,7 @@ class SpeechWakeWordDetector(
     override fun start(): Boolean {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) return false
         running = true
+        errorsInRow = 0
         handler.removeCallbacksAndMessages(null)
         handler.post { startListening() }
         return true
@@ -50,7 +54,7 @@ class SpeechWakeWordDetector(
         val r = try {
             SpeechRecognizer.createSpeechRecognizer(context)
         } catch (e: Exception) {
-            scheduleRestart(500L)
+            restartAfterFailure(500L)
             return
         }
         recognizer = r
@@ -67,8 +71,15 @@ class SpeechWakeWordDetector(
 
             override fun onError(error: Int) {
                 if (!running || recognizer !== r) return
-                val delayMs = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600L else 250L
-                scheduleRestart(delayMs)
+                if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                ) {
+                    // Normal silence: start listening again quickly.
+                    errorsInRow = 0
+                    scheduleRestart(250L)
+                    return
+                }
+                restartAfterFailure(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600L else 500L)
             }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -79,7 +90,7 @@ class SpeechWakeWordDetector(
         try {
             r.startListening(intent)
         } catch (e: Exception) {
-            scheduleRestart(400L)
+            restartAfterFailure(400L)
         }
     }
 
@@ -87,11 +98,19 @@ class SpeechWakeWordDetector(
         if (!running || recognizer !== r) return
         val matches = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         if (matches.isEmpty()) return
+        // The recognizer works again. Reset the error backoff.
+        errorsInRow = 0
         val name = wakeNameProvider()
         if (matches.any { WakeWordMatcher.matches(it, name) }) {
             stop()
             listener?.invoke()
         }
+    }
+
+    /** Restarts with a growing delay so repeated errors do not keep the mic and network busy. */
+    private fun restartAfterFailure(baseDelayMs: Long) {
+        errorsInRow++
+        scheduleRestart(WakeBackoff.delayMs(baseDelayMs, errorsInRow))
     }
 
     private fun scheduleRestart(delayMs: Long) {

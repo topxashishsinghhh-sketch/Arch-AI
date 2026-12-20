@@ -14,11 +14,15 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -51,9 +55,12 @@ class FloatingAssistantService : Service() {
     private var panelView: View? = null
     private var panelParams: WindowManager.LayoutParams? = null
 
+    private var blockedStart = false
     private var statusView: TextView? = null
     private var partialView: TextView? = null
     private var messageView: TextView? = null
+    private var quickRow: LinearLayout? = null
+    private var inputField: EditText? = null
     private var micButton: TextView? = null
 
     private val density: Float by lazy { resources.displayMetrics.density }
@@ -70,10 +77,28 @@ class FloatingAssistantService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            engine.repository.setFloatingEnabled(false)
             stopSelf()
             return START_NOT_STICKY
         }
-        startForegroundCompat(createNotification())
+        try {
+            startForegroundCompat(createNotification())
+        } catch (e: Exception) {
+            // Android 14 and newer can block a microphone service that starts in the background.
+            blockedStart = true
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_OPEN_PANEL) {
+            showPanel()
+        }
+        // Keep wake-word listening alive while the floating window runs in the background.
+        if (engine.repository.handsFreeEnabled.value && !engine.handsFreeActive.value) {
+            engine.startHandsFree()
+        }
+        if (!engine.repository.handsFreeEnabled.value || AssistantService.isRunning) {
+            engine.repository.setServiceIssue(ServiceIssue.NONE)
+        }
         return START_STICKY
     }
 
@@ -89,6 +114,12 @@ class FloatingAssistantService : Service() {
         }
         serviceScope.launch {
             engine.partialAnswer.collect { updateViews() }
+        }
+        serviceScope.launch {
+            engine.wakeEvents.collect {
+                // Wake word matched: open the panel. The engine starts listening next.
+                showPanel()
+            }
         }
     }
 
@@ -178,6 +209,7 @@ class FloatingAssistantService : Service() {
 
     private fun removePanel() {
         val view = panelView ?: return
+        resetKeyboardState()
         if (view.isAttachedToWindow) {
             try {
                 windowManager.removeView(view)
@@ -249,7 +281,10 @@ class FloatingAssistantService : Service() {
             setTextColor(mutedColor)
             setPadding(dp(8), dp(4), dp(4), dp(4))
             contentDescription = getString(R.string.floating_close)
-            setOnClickListener { stopSelf() }
+            setOnClickListener {
+                engine.repository.setFloatingEnabled(false)
+                stopSelf()
+            }
         }
         header.addView(title)
         header.addView(minimize)
@@ -285,6 +320,73 @@ class FloatingAssistantService : Service() {
         messageView = message
         root.addView(message)
 
+        // Quick replies for yes/no questions.
+        val quick = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(10))
+        }
+        val yes = quickButton(getString(R.string.floating_yes), primary, Color.WHITE) {
+            engine.submitText("yes")
+        }
+        val no = quickButton(
+            getString(R.string.floating_no),
+            Color.argb(28, 0, 0, 0),
+            textColor
+        ) {
+            engine.submitText("no")
+        }
+        quick.addView(yes)
+        quick.addView(no)
+        quickRow = quick
+        root.addView(quick)
+
+        // Typed input row.
+        val inputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(12))
+        }
+        val field = EditText(this).apply {
+            hint = getString(R.string.floating_input_hint)
+            setHintTextColor(mutedColor)
+            setTextColor(textColor)
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            isSingleLine = true
+            background = roundedBackground(Color.argb(18, 0, 0, 0), dp(18))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { showKeyboard(this) }
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEND) {
+                    sendTypedInput()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        inputField = field
+        inputRow.addView(field)
+        val send = TextView(this).apply {
+            text = getString(R.string.floating_send)
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = roundedBackground(primary, dp(18))
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+            contentDescription = getString(R.string.floating_send)
+            setOnClickListener { sendTypedInput() }
+        }
+        inputRow.addView(send)
+        root.addView(inputRow)
+
         // Mic button.
         val mic = TextView(this).apply {
             text = "🎤"
@@ -313,6 +415,93 @@ class FloatingAssistantService : Service() {
         return root
     }
 
+    private fun quickButton(
+        label: String,
+        background: Int,
+        textColor: Int,
+        onClick: () -> Unit
+    ): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 14f
+            setTextColor(textColor)
+            gravity = Gravity.CENTER
+            this.background = roundedBackground(background, dp(18))
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener {
+                resetKeyboardState()
+                onClick()
+            }
+        }
+    }
+
+    private fun sendTypedInput() {
+        val field = inputField ?: return
+        val text = field.text?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) return
+        field.setText("")
+        resetKeyboardState()
+        engine.submitText(text)
+    }
+
+    /** Makes the panel focusable so the keyboard can open for the text field. */
+    private fun showKeyboard(field: EditText) {
+        setPanelFocusable(true)
+        field.requestFocus()
+        field.post {
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun setPanelFocusable(focused: Boolean) {
+        val panel = panelView ?: return
+        val params = panelParams ?: return
+        if (focused) {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        } else {
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
+            params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+        }
+        if (panel.isAttachedToWindow) {
+            try {
+                windowManager.updateViewLayout(panel, params)
+            } catch (e: Exception) {
+                // Ignore layout races.
+            }
+        }
+    }
+
+    /** Closes the keyboard and makes the panel non-focusable again. */
+    private fun resetKeyboardState() {
+        val field = inputField
+        if (field != null && field.isAttachedToWindow) {
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.hideSoftInputFromWindow(field.windowToken, 0)
+            field.clearFocus()
+        }
+        val params = panelParams ?: return
+        val wasFocusable = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+        val panel = panelView
+        if (wasFocusable && panel != null && panel.isAttachedToWindow) {
+            try {
+                windowManager.updateViewLayout(panel, params)
+            } catch (e: Exception) {
+                // Ignore layout races.
+            }
+        }
+    }
+
     private fun onMicTapped() {
         val granted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.RECORD_AUDIO
@@ -329,14 +518,12 @@ class FloatingAssistantService : Service() {
         val state = engine.uiState.value
         val prompt = engine.prompt.value
 
-        status.text = when {
-            engine.handsFreeActive.value -> engine.statusText.value
-            prompt != AssistantEngine.Prompt.None -> "Waiting for your answer"
-            state is AssistantEngine.UiState.LISTENING -> "Listening…"
-            state is AssistantEngine.UiState.THINKING -> "Thinking…"
-            state is AssistantEngine.UiState.SPEAKING -> "Speaking…"
-            else -> engine.statusText.value
-        }
+        status.text = PanelUi.statusText(
+            handsFreeActive = engine.handsFreeActive.value,
+            handsFreeStatus = engine.statusText.value,
+            prompt = prompt,
+            state = state
+        )
 
         val partial = engine.partialAnswer.value
         partialView?.apply {
@@ -349,15 +536,25 @@ class FloatingAssistantService : Service() {
         }
 
         val last = engine.messages.value.lastOrNull()
-        messageView?.text = when {
-            last != null -> if (last.isUser) "You: ${last.text}" else last.text
-            else -> getString(R.string.floating_hint)
+        messageView?.text = if (last != null) {
+            PanelUi.messageText(last.isUser, last.text)
+        } else {
+            getString(R.string.floating_hint)
         }
 
-        micButton?.text = when (state) {
-            is AssistantEngine.UiState.LISTENING, is AssistantEngine.UiState.SPEAKING -> "⏹"
-            else -> "🎤"
+        // Yes/No quick replies show only when Arc asks for confirmation.
+        quickRow?.visibility = if (PanelUi.showQuickReplies(prompt)) View.VISIBLE else View.GONE
+        val hint = when (PanelUi.hintFor(prompt)) {
+            PanelUi.Hint.CONFIRM -> getString(R.string.floating_input_confirm_hint)
+            PanelUi.Hint.ANSWER -> getString(R.string.floating_input_answer_hint)
+            PanelUi.Hint.MESSAGE -> getString(R.string.floating_input_hint)
         }
+        inputField?.takeIf { it.hint?.toString() != hint }?.hint = hint
+
+        micButton?.text = PanelUi.micLabel(
+            listening = state is AssistantEngine.UiState.LISTENING,
+            speaking = state is AssistantEngine.UiState.SPEAKING
+        )
     }
 
     private fun makeDraggable(
@@ -478,12 +675,19 @@ class FloatingAssistantService : Service() {
         removeBubble()
         removePanel()
         serviceScope.cancel()
+        // If the floating window is still wanted, the system stopped this service.
+        if (blockedStart) {
+            engine.repository.setServiceIssue(ServiceIssue.REBOOT_FAILED)
+        } else if (engine.repository.floatingEnabled.value) {
+            engine.repository.setServiceIssue(ServiceIssue.STOPPED)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
         const val ACTION_STOP = "STOP_FLOATING_SERVICE"
+        const val ACTION_OPEN_PANEL = "OPEN_FLOATING_PANEL"
 
         @Volatile
         var isRunning: Boolean = false

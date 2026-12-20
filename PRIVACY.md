@@ -1,6 +1,6 @@
-# Arch Privacy Policy
+# Arc Privacy Policy
 
-Arch is an Android voice assistant. This policy explains what the app does with your data.
+Arc is an Android voice assistant. This policy explains what the app does with your data.
 
 ## What the app uses
 
@@ -20,13 +20,14 @@ Arch is an Android voice assistant. This policy explains what the app does with 
 ## Your choices
 
 - Turn conversation history on or off in Settings.
+- Lock Settings with a PIN.
 - Use "Delete All My Data" in Settings to remove all chats, settings, and the stored API key.
 - Remove the API key with "Remove API Key" in Settings.
 - Revoke any permission in the Android system settings.
 
 ## Data storage
 
-The conversation database is stored on your device and is not encrypted at rest. The API key is encrypted. Android backups are off for this app, so app data is not copied to cloud backups. Use "Delete All My Data" before you give away or reset your phone.
+Conversation history and recent AI turns are stored on your device. Message text, conversation titles, and AI history are encrypted with AES-GCM, using a key that stays in the Android Keystore. The API key is encrypted the same way. You can also set a PIN lock for Settings. Only a salted PBKDF2 hash of the PIN is stored, not the PIN itself. Android backups are off for this app, so app data is not copied to cloud backups. Use "Delete All My Data" before you give away or reset your phone.
 
 ## Contact
 

@@ -3,11 +3,18 @@
 ## Pre-Launch Checklist
 
 ### Build & Configuration
-- [ ] Update versionCode and versionName in app/build.gradle.kts
-- [ ] Configure release signing in app/build.gradle.kts
-- [ ] Test release build: `./gradlew assembleRelease`
-- [ ] Verify ProGuard/R8 doesn't break Room, serialization, Porcupine
-- [ ] Check targetSdk is latest stable
+- [x] Update versionCode and versionName in app/build.gradle.kts
+- [x] Configure release signing in app/build.gradle.kts
+- [x] Test release build: `./gradlew assembleRelease`
+- [x] Verify ProGuard/R8 doesn't break Room, serialization, Porcupine
+- [x] Check targetSdk is latest stable
+
+### Release Signing
+- The release key and `keystore.properties` are local only. They are in `.gitignore`. Never commit them.
+- `keystore.properties` needs `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`.
+- Build: `./gradlew assembleRelease` (APK) or `./gradlew bundleRelease` (AAB).
+- Check the signature: `apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk`.
+- Current version: 1.2.0 (versionCode 3).
 
 ### Permissions & Privacy
 - [ ] Review all permissions in AndroidManifest.xml
@@ -36,8 +43,8 @@
 | Device | Android Version | Notes |
 |--------|-----------------|-------|
 | Pixel 6 | Android 14 | Primary test device |
-| Samsung Galaxy S21 | Android 13 | Test manufacturer variations |
-| OnePlus | Android 12 | Test different OEMs |
+| Samsung Galaxy S21 | Android 13 | Test manufacturer variations, notification permission |
+| Pixel 8 | Android 15 | Test background start limits and edge-to-edge screens |
 
 ### Scenarios
 | Test | Expected | Status |
