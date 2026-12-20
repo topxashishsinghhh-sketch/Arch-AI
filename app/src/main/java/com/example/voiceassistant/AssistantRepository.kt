@@ -46,9 +46,6 @@ class AssistantRepository private constructor(context: Context) {
     private val _earconEnabled = MutableStateFlow(prefs.getBoolean(KEY_EARCON, true))
     val earconEnabled: StateFlow<Boolean> = _earconEnabled.asStateFlow()
 
-    private val _directCallingEnabled = MutableStateFlow(prefs.getBoolean(KEY_DIRECT_CALL, false))
-    val directCallingEnabled: StateFlow<Boolean> = _directCallingEnabled.asStateFlow()
-
     private val _sensitivity = MutableStateFlow(prefs.getFloat(KEY_SENSITIVITY, 0.5f))
     val sensitivity: StateFlow<Float> = _sensitivity.asStateFlow()
 
@@ -95,11 +92,6 @@ class AssistantRepository private constructor(context: Context) {
     fun setEarconEnabled(enabled: Boolean) {
         _earconEnabled.value = enabled
         prefs.edit().putBoolean(KEY_EARCON, enabled).apply()
-    }
-
-    fun setDirectCallingEnabled(enabled: Boolean) {
-        _directCallingEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_DIRECT_CALL, enabled).apply()
     }
 
     fun setSensitivity(value: Float) {
@@ -236,7 +228,6 @@ class AssistantRepository private constructor(context: Context) {
         _handsFreeEnabled.value = false
         _followUpEnabled.value = false
         _earconEnabled.value = true
-        _directCallingEnabled.value = false
         _sensitivity.value = 0.5f
         _pauseWakeWhenScreenOff.value = true
         _historyEnabled.value = false
@@ -255,7 +246,6 @@ class AssistantRepository private constructor(context: Context) {
         private const val KEY_HANDS_FREE = "hands_free"
         private const val KEY_FOLLOW_UP = "follow_up"
         private const val KEY_EARCON = "earcon"
-        private const val KEY_DIRECT_CALL = "direct_calling"
         private const val KEY_SENSITIVITY = "wake_sensitivity"
         private const val KEY_PAUSE_WAKE_SCREEN_OFF = "pause_wake_screen_off"
         private const val KEY_HISTORY = "history_enabled"

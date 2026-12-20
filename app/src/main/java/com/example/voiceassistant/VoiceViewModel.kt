@@ -24,7 +24,6 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     val prompt: StateFlow<AssistantEngine.Prompt> = engine.prompt
 
     // Settings, backed by persistent storage.
-    val directCallingEnabled = repository.directCallingEnabled
     val handsFreeEnabled = repository.handsFreeEnabled
     val followUpEnabled = repository.followUpEnabled
     val earconEnabled = repository.earconEnabled
@@ -41,10 +40,6 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun wakeWordLabel(): String = engine.wakeWordLabel()
-
-    fun setDirectCalling(enabled: Boolean) {
-        repository.setDirectCallingEnabled(enabled)
-    }
 
     fun setHandsFreeEnabled(enabled: Boolean, context: Context) {
         repository.setHandsFreeEnabled(enabled)

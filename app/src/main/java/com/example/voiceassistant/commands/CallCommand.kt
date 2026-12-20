@@ -7,7 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 
-class CallCommand(private val directCalling: () -> Boolean = { false }) : Command {
+class CallCommand : Command {
 
     override fun matches(transcript: String): Boolean {
         return transcript.startsWith("call ") ||
@@ -27,7 +27,7 @@ class CallCommand(private val directCalling: () -> Boolean = { false }) : Comman
 
         if (NUMBER_REGEX.matches(query)) {
             return CommandResult.NeedsConfirmation("Call $query?") {
-                dial(query, query, directCalling(), context)
+                dial(query, query, context)
             }
         }
 
@@ -45,7 +45,7 @@ class CallCommand(private val directCalling: () -> Boolean = { false }) : Comman
             contacts.size == 1 -> {
                 val (name, number) = contacts[0]
                 CommandResult.NeedsConfirmation("Call $name?") {
-                    dial(number, name, directCalling(), context)
+                    dial(number, name, context)
                 }
             }
             else -> {
@@ -59,7 +59,7 @@ class CallCommand(private val directCalling: () -> Boolean = { false }) : Comman
                         CommandResult.Handled("I could not tell which contact you meant. Please say the full name.")
                     } else {
                         CommandResult.NeedsConfirmation("Call ${picked.first}?") {
-                            dial(picked.second, picked.first, directCalling(), context)
+                            dial(picked.second, picked.first, context)
                         }
                     }
                 }
@@ -93,20 +93,14 @@ class CallCommand(private val directCalling: () -> Boolean = { false }) : Comman
         return contacts.distinctBy { it.second }
     }
 
-    private fun dial(number: String, label: String, wantsDirect: Boolean, context: Context): CommandResult {
-        val canDirect = wantsDirect && hasPermission(context, Manifest.permission.CALL_PHONE)
-        val action = if (canDirect) Intent.ACTION_CALL else Intent.ACTION_DIAL
-        val intent = Intent(action).apply {
+    private fun dial(number: String, label: String, context: Context): CommandResult {
+        val intent = Intent(Intent.ACTION_DIAL).apply {
             data = Uri.parse("tel:${Uri.encode(number)}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return try {
             context.startActivity(intent)
-            when {
-                canDirect -> CommandResult.Handled("Calling $label")
-                wantsDirect -> CommandResult.Handled("Phone permission is off. Opening the dialer for $label")
-                else -> CommandResult.Handled("Opening dialer for $label")
-            }
+            CommandResult.Handled("Opening dialer for $label")
         } catch (e: Exception) {
             CommandResult.Handled("I could not open the dialer.")
         }

@@ -2,6 +2,18 @@
 
 All notable changes to Arc are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.2.2] - 2026-12-20
+
+### Changed
+- Sensitive permissions are now opt-in. At first start only the microphone is requested. Contacts, notifications, overlay, battery, and other accesses are granted later from Settings or Setup Check.
+- Removed the phone permission. Calls now always open the phone dialer. Arc never places a call on its own.
+- Added package visibility queries so opening installed apps and reaching YouTube, Maps, Chrome, and WhatsApp works on Android 11 and newer.
+
+## [1.2.1] - 2026-12-20
+
+### Changed
+- Release build no longer shrinks code or resources. The full app code stays in the APK, so no feature is removed. The release APK is now about 12 MB.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

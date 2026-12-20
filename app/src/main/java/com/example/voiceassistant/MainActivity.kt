@@ -308,7 +308,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val directCallingEnabled by viewModel.directCallingEnabled.collectAsState()
     val followUpEnabled by viewModel.followUpEnabled.collectAsState()
     val earconEnabled by viewModel.earconEnabled.collectAsState()
     val sensitivity by viewModel.sensitivity.collectAsState()
@@ -597,25 +596,6 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.direct_calling))
-            Switch(
-                checked = directCallingEnabled,
-                onCheckedChange = { viewModel.setDirectCalling(it) }
-            )
-        }
-        Text(
-            text = stringResource(R.string.direct_calling_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         FloatingWindowSection(context)
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -627,7 +607,6 @@ fun SettingsScreen(
         )
         PermissionRow(stringResource(R.string.perm_microphone), Manifest.permission.RECORD_AUDIO)
         PermissionRow(stringResource(R.string.perm_contacts), Manifest.permission.READ_CONTACTS)
-        PermissionRow(stringResource(R.string.perm_phone), Manifest.permission.CALL_PHONE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             PermissionRow(stringResource(R.string.perm_notifications), Manifest.permission.POST_NOTIFICATIONS)
         }

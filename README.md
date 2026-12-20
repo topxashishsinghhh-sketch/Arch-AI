@@ -16,9 +16,9 @@ Arc listens to your voice, runs phone commands, and answers general questions wi
 - **Clear AI errors** for an invalid key, rate limits, busy servers, timeouts, and no internet.
 - **Phone commands** with spoken yes/no confirmation for calls and messages. Missing details trigger one follow-up question, for example the message text or which contact you meant.
 - **Alarms, timers, reminders, and next-alarm reading**: "Remind me to call mom at 7 pm" sends a notification at that time.
-- **Setup Check**: one screen lists microphone, notifications, overlay, contacts, phone, battery, wake word, and the default assistant. Each row shows OK or Needs fix, with fix and test buttons.
+- **Setup Check**: one screen lists microphone, notifications, overlay, contacts, battery, wake word, and the default assistant. Each row shows OK or Needs fix, with fix and test buttons.
 - **Default assistant**: Set Arc as the phone's digital assistant in Setup Check. Then a long press on Home or the power button opens Arc. If hands-free mode is off and the mic is allowed, listening starts at once.
-- **Settings**: Gemini API key (encrypted with the Android Keystore, with a Remove API Key button), optional Settings PIN lock, wake word name, wake word sensitivity, follow-up window, earcon, direct calling, conversation history (encrypted), security and privacy notes, permissions, battery optimization, and "Delete All My Data".
+- **Settings**: Gemini API key (encrypted with the Android Keystore, with a Remove API Key button), optional Settings PIN lock, wake word name, wake word sensitivity, follow-up window, earcon, conversation history (encrypted), security and privacy notes, permissions, battery optimization, and "Delete All My Data".
 - **Light and dark theme**, TalkBack labels, and strings ready for translation.
 - **No API key in the APK.** You enter the Gemini key in Settings. It stays encrypted on the device.
 - **Stays on after reboot**: hands-free mode and the floating window start again after a phone restart or an app update. If Android blocks the start, Arc shows a clear message with a **Restart Arc** button, and posts a notification.
@@ -27,7 +27,7 @@ Arc listens to your voice, runs phone commands, and answers general questions wi
 
 - "Open WhatsApp / YouTube / Chrome" - Launch apps
 - "Open example.com" or "Open website wikipedia.org" - Open a web page
-- "Call John" or "Call 1234567890" - Asks for confirmation, then dials (needs contacts permission for names)
+- "Call John" or "Call 1234567890" - Asks for confirmation, then opens the dialer (needs contacts permission for names)
 - "Send a message to John saying hello" - Asks for confirmation, then opens the SMS app with the message
 - "Send a message to John" - Asks what the message should say, then confirms
 - If several contacts match, Arc asks which one. You can say "the second one" or the full name.
@@ -89,7 +89,7 @@ storePassword=your_store_password
 keyAlias=arch
 keyPassword=your_key_password
 ```
-`./gradlew assembleRelease` then signs the release APK. Without this file, the release APK is unsigned but still builds with R8 on.
+`./gradlew assembleRelease` then signs the release APK. Without this file, the release APK is unsigned but still builds. The release build does not shrink code or resources, so the APK is full size and keeps all features.
 
 ### Getting a Porcupine Access Key
 
@@ -132,7 +132,7 @@ keyPassword=your_key_password
 ## Safety
 
 - Calls and messages always ask for spoken confirmation ("Say yes or no").
-- Direct calling (`ACTION_CALL`) is off by default. If it is on but phone permission is missing, the dialer opens instead.
+- Calls open the phone dialer. Arc never places a call on its own.
 - The app asks for microphone permission only when needed. Other permissions are requested from Settings.
 - Notifications about reminders need notification permission on Android 13 and newer.
 
@@ -179,6 +179,6 @@ Continuous integration runs the unit tests and builds the debug APK on every pus
 - Brightness uses `WRITE_SETTINGS`, Do Not Disturb uses `ACCESS_NOTIFICATION_POLICY`, and notification reading uses a notification listener service. These are special accesses that the user turns on in system settings. Setup Check has one row for each.
 - Porcupine needs internet for activation, then works offline.
 - Disable battery optimization for reliable background operation.
-- App ID: `com.arch.assistant`. Version 1.2.0.
+- App ID: `com.arch.assistant`. Version 1.2.2.
 - Android 13 and newer need notification permission for reminders and service notices.
 - Android 14 and newer limit microphone services that start in the background. If Android blocks the start after a reboot, Arc tells you in the app with a **Restart Arc** button.

@@ -41,7 +41,7 @@ class AssistantEngine private constructor(context: Context) {
     val repository: AssistantRepository = AssistantRepository.getInstance(appContext)
     private val speechToText = SpeechToText(appContext)
     private val tts = TextToSpeechManager(appContext)
-    private val router = CommandRouter(appContext) { repository.directCallingEnabled.value }
+    private val router = CommandRouter(appContext)
     private val aiClient = AiClient(
         apiKeyProvider = { repository.getApiKey() },
         loadHistory = { repository.loadAiHistory() },

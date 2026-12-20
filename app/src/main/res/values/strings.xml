@@ -51,8 +51,6 @@
     <string name="history_note">History stays in the local app database on this device. Message text is stored encrypted with the Android Keystore.</string>
     <string name="delete_all">Delete All My Data</string>
     <string name="delete_note">Clears conversations, settings, and the stored API key</string>
-    <string name="direct_calling">Direct Calling (ACTION_CALL)</string>
-    <string name="direct_calling_note">Needs phone permission. Without it, the dialer opens instead.</string>
     <string name="section_floating">Floating Window</string>
     <string name="floating_note">Shows a small button over other apps. Tap it to open the assistant. With hands-free mode on, the wake word also opens the panel and starts listening.</string>
     <string name="floating_start">Start Floating Window</string>
@@ -90,8 +88,6 @@
     <string name="setup_overlay_note">Needed for the floating panel over other apps.</string>
     <string name="setup_contacts_title">Contacts</string>
     <string name="setup_contacts_note">Needed to find people by name for calls and messages.</string>
-    <string name="setup_phone_title">Phone</string>
-    <string name="setup_phone_note">Needed to place calls without the dialer.</string>
     <string name="setup_battery_title">Battery optimization</string>
     <string name="setup_battery_note">When this is off for Arc, the services can keep running in the background.</string>
     <string name="setup_wake_title">Wake word</string>
@@ -149,7 +145,6 @@
     <string name="section_permissions">Permissions</string>
     <string name="perm_microphone">Microphone</string>
     <string name="perm_contacts">Contacts</string>
-    <string name="perm_phone">Phone</string>
     <string name="perm_notifications">Notifications</string>
     <string name="granted">Granted</string>
     <string name="grant">Grant</string>

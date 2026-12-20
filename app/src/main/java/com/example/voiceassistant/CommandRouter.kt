@@ -46,8 +46,7 @@ enum class ConfirmationReply {
 }
 
 class CommandRouter(
-    private val context: Context? = null,
-    private val directCalling: () -> Boolean = { false }
+    private val context: Context? = null
 ) {
     private val commands = mutableListOf<Command>()
 
@@ -55,7 +54,7 @@ class CommandRouter(
         // Order matters: more specific commands are checked first.
         commands.add(WebSearchCommand())
         commands.add(TimeDateCommand())
-        commands.add(CallCommand(directCalling))
+        commands.add(CallCommand())
         commands.add(SmsCommand())
         commands.add(ReminderCommand())
         commands.add(AlarmTimerCommand())

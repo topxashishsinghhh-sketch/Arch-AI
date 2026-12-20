@@ -49,7 +49,6 @@ private data class SetupStatus(
     val notifications: Boolean,
     val overlay: Boolean,
     val contacts: Boolean,
-    val phone: Boolean,
     val batteryOff: Boolean,
     val assistant: Boolean,
     val writeSettings: Boolean,
@@ -73,7 +72,6 @@ private fun readStatus(context: Context): SetupStatus {
         notifications = notifications,
         overlay = Settings.canDrawOverlays(context),
         contacts = hasPermission(context, Manifest.permission.READ_CONTACTS),
-        phone = hasPermission(context, Manifest.permission.CALL_PHONE),
         batteryOff = batteryOff,
         assistant = isDefaultAssistant(context),
         writeSettings = Settings.System.canWrite(context),
@@ -413,23 +411,6 @@ fun SetupCheckScreen(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-
-        SetupRow(
-            title = stringResource(R.string.setup_phone_title),
-            note = stringResource(R.string.setup_phone_note),
-            ok = status.phone,
-            okColor = okColor,
-            fixColor = fixColor,
-            actions = {
-                if (!status.phone) {
-                    Button(onClick = {
-                        permissionLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
-                    }) {
-                        Text(stringResource(R.string.setup_grant))
-                    }
-                }
-            }
-        )
 
         SetupRow(
             title = stringResource(R.string.setup_battery_title),
