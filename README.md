@@ -9,12 +9,12 @@ Arch listens to your voice, runs phone commands, and answers general questions w
 - **Voice input** with Android `SpeechRecognizer` and a push-to-talk mic button.
 - **Spoken replies** with Android Text-to-Speech. The assistant waits for speech to end before it listens again.
 - **Audio focus**: music and videos duck while Arch speaks, then return to normal.
-- **Hands-free mode** with the Porcupine wake word in a foreground service. A custom `assets/wake_word.ppn` model changes the wake word to "Arch". Without it, the built-in "Porcupine" keyword is used.
+- **Hands-free mode** with a wake word in a foreground service. The default name is "Arc", so you say "Hey Arc" or just "Arc". The name is set in Settings. Without a Porcupine key and custom model, the wake word runs on the phone with the Android speech recognizer. With a key and `assets/wake_word.ppn`, Porcupine is used instead.
 - **AI answers** from Gemini, streamed live. The answer text shows on screen as it arrives. The assistant remembers earlier questions after you close and reopen the app.
 - **Clear AI errors** for an invalid key, rate limits, busy servers, timeouts, and no internet.
 - **Phone commands** with spoken yes/no confirmation for calls and messages. Missing details trigger one follow-up question, for example the message text or which contact you meant.
 - **Alarms, timers, reminders, and next-alarm reading**: "Remind me to call mom at 7 pm" sends a notification at that time.
-- **Settings**: Gemini API key (encrypted with the Android Keystore), wake word sensitivity, follow-up window, earcon, direct calling, conversation history, permissions, battery optimization, and "Delete All My Data".
+- **Settings**: Gemini API key (encrypted with the Android Keystore, with a Remove API Key button), wake word name, wake word sensitivity, follow-up window, earcon, direct calling, conversation history, security and privacy notes, permissions, battery optimization, and "Delete All My Data".
 - **Light and dark theme**, TalkBack labels, and strings ready for translation.
 - **No API key in the APK.** You enter the Gemini key in Settings. It stays encrypted on the device.
 
@@ -51,17 +51,23 @@ Arch listens to your voice, runs phone commands, and answers general questions w
 2. Add the SDK path, model name, and Porcupine key:
 ```ini
 sdk.dir=C:/Users/you/AppData/Local/Android/Sdk
-MODEL_NAME=gemini-1.5-flash
+MODEL_NAME=gemini-3.5-flash-lite
 PORCUPINE_ACCESS_KEY=your_picovoice_access_key_here
 ```
 Use forward slashes in `sdk.dir`.
 3. Open the app, go to **Settings**, and paste your **Gemini API key** there. The key is stored encrypted with the Android Keystore and is sent only to the Gemini API.
 
-### Optional: custom wake word "Arch"
+### Wake word name ("Hey Arc")
 
-1. Go to [Picovoice Console](https://console.picovoice.ai/) and train the wake word "Arch" for Android.
+1. Open **Settings** and find **Wake word name**. The default is `Arc`.
+2. Type any name you like and tap **Save Wake Word**. Then say "Hey Arc" or just "Arc".
+3. This works without extra keys or accounts. It uses the Android speech recognizer, so it needs the microphone and a speech recognition service on the phone.
+
+### Optional: Porcupine wake word
+
+1. Go to [Picovoice Console](https://console.picovoice.ai/) and train a wake word, for example "Hey Arc", for Android.
 2. Download the `.ppn` file and save it as `app/src/main/assets/wake_word.ppn`.
-3. Rebuild the app. The label changes from "Porcupine" to "Arch" automatically.
+3. Add `PORCUPINE_ACCESS_KEY` to `local.properties` and rebuild. The app then uses Porcupine with your model.
 
 ### Optional: release signing
 
@@ -91,7 +97,9 @@ keyPassword=your_key_password
 - **SecureKeyStore**: Encrypts the Gemini API key with the Android Keystore.
 - **HistoryStore**: Saves chat messages in the local Room database when history is enabled.
 - **CommandRouter**: Routes commands to handlers. It can ask for guidance with `NeedsInput` and for approval with `NeedsConfirmation`.
-- **PorcupineWakeWordDetector**: Wake word detection. Uses `assets/wake_word.ppn` when present, otherwise the built-in "Porcupine" keyword.
+- **SpeechWakeWordDetector**: On-device wake word detection for the name in Settings, for example "Arc".
+- **WakeWordMatcher**: Matches spoken phrases like "Hey Arc" or "Arc" as whole words.
+- **PorcupineWakeWordDetector**: Optional wake word detection with a Porcupine key and `assets/wake_word.ppn`.
 - **AudioFocusManager**: Ducks other audio while Arch speaks.
 - **SpeechToText**: Wraps Android SpeechRecognizer with a Flow API.
 - **AiClient**: Calls the Gemini streaming API, retries once on failure, maps errors to spoken messages, and saves memory turns.
@@ -102,7 +110,7 @@ keyPassword=your_key_password
 1. Grant microphone and notification permissions when you turn hands-free mode on.
 2. Enable "Hands-free mode" in Settings.
 3. Disable battery optimization for better reliability.
-4. Say the wake word ("Porcupine", or "Arch" with a custom model).
+4. Say the wake phrase, for example "Hey Arc" or "Arc".
 5. Speak your command.
 6. Arch replies. For confirmations and missing details it listens right away. If follow-up is on, it listens for one more command. Then it returns to wake-word listening.
 

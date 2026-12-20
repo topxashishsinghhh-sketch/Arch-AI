@@ -14,10 +14,11 @@ class FlashlightCommand : Command {
         return try {
             val cameraId = cameraManager.cameraIdList.firstOrNull()
                 ?: return CommandResult.Handled("Flashlight not available")
-            if (transcript.contains("off")) {
+            val lower = transcript.lowercase()
+            if (lower.contains("off")) {
                 cameraManager.setTorchMode(cameraId, false)
                 CommandResult.Handled("Flashlight off")
-            } else if (transcript.contains("on")) {
+            } else if (lower.contains("on")) {
                 cameraManager.setTorchMode(cameraId, true)
                 CommandResult.Handled("Flashlight on")
             } else {

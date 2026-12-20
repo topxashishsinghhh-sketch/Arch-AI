@@ -31,7 +31,16 @@
     <string name="section_hands_free">Hands-Free</string>
     <string name="hands_free_mode_wake">Hands-free mode (wake word)</string>
     <string name="wake_word_label">Wake word: \"%1$s\"</string>
-    <string name="wake_word_custom_hint">Add a custom model to assets/wake_word.ppn to change the wake word.</string>
+    <string name="wake_word_custom_hint">Say the wake phrase to start a command. It runs on this phone with the speech recognizer. Change the name below if you want.</string>
+    <string name="wake_word_name_label">Wake word name</string>
+    <string name="wake_word_name_hint">Example: Arc. Then say \"Hey Arc\" or just \"Arc\".</string>
+    <string name="save_wake_word">Save Wake Word</string>
+    <string name="wake_word_saved">Wake word saved: %1$s</string>
+    <string name="security_title">How Arch protects your data</string>
+    <string name="security_key_note">Your API key is encrypted with the Android Keystore and is hidden on screen. The app never puts keys in the APK, in logs, or in Git. The key is sent only to the Gemini API.</string>
+    <string name="security_data_note">Settings, chats, reminders, and contacts stay on this phone. No ads, no analytics, no tracking. Only general questions go to the Gemini API. Phone backups are off for this app.</string>
+    <string name="remove_key">Remove API Key</string>
+    <string name="key_removed">API key removed from this device</string>
     <string name="follow_up_window">Follow-up window</string>
     <string name="earcon_wake">Earcon on wake word</string>
     <string name="sensitivity_label">Wake word sensitivity: %1$s</string>

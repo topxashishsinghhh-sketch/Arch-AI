@@ -1,5 +1,6 @@
 package com.example.voiceassistant
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,5 +76,14 @@ class CommandRouterTest {
     fun unknownTextIsNotACommand() {
         assertNull(router.match("hello"))
         assertNull(router.match(""))
+    }
+
+    @Test
+    fun speechPunctuationAndCaseDoNotBreakRouting() {
+        assertEquals("call mom", CommandRouter.normalize("Call  Mom!"))
+        assertEquals("Remind me to call mom at 7 pm", CommandRouter.clean("  Remind me to call mom at 7 pm.  "))
+        assertTrue(router.match("Remind me to call mom at 7 pm.") is ReminderCommand)
+        assertTrue(router.match("Turn the flashlight on.") is FlashlightCommand)
+        assertTrue(router.match("Call Mom.") is CallCommand)
     }
 }

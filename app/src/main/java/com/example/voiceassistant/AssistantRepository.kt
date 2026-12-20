@@ -47,6 +47,11 @@ class AssistantRepository private constructor(context: Context) {
     private val _historyEnabled = MutableStateFlow(prefs.getBoolean(KEY_HISTORY, false))
     val historyEnabled: StateFlow<Boolean> = _historyEnabled.asStateFlow()
 
+    private val _wakeWordName = MutableStateFlow(
+        prefs.getString(KEY_WAKE_WORD_NAME, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_WAKE_WORD_NAME
+    )
+    val wakeWordName: StateFlow<String> = _wakeWordName.asStateFlow()
+
     private val toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
 
     fun setState(state: AssistantState) {
@@ -88,6 +93,12 @@ class AssistantRepository private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_HISTORY, enabled).apply()
     }
 
+    fun setWakeWordName(name: String) {
+        val cleaned = name.trim().take(30).ifBlank { DEFAULT_WAKE_WORD_NAME }
+        _wakeWordName.value = cleaned
+        prefs.edit().putString(KEY_WAKE_WORD_NAME, cleaned).apply()
+    }
+
     fun onboardingDone(): Boolean = prefs.getBoolean(KEY_ONBOARDING, false)
 
     fun markOnboardingDone() {
@@ -96,8 +107,8 @@ class AssistantRepository private constructor(context: Context) {
 
     fun getApiKey(): String = secureKeyStore.load()
 
-    fun setApiKey(apiKey: String) {
-        secureKeyStore.save(apiKey)
+    fun setApiKey(apiKey: String): Boolean {
+        return secureKeyStore.save(apiKey)
     }
 
     fun hasApiKey(): Boolean = secureKeyStore.load().isNotBlank()
@@ -130,6 +141,11 @@ class AssistantRepository private constructor(context: Context) {
         }
     }
 
+    /** Removes the stored API key but keeps other settings. */
+    fun clearApiKey() {
+        secureKeyStore.clear()
+    }
+
     /** Clears conversations, settings, and the stored API key. */
     fun resetAllData() {
         prefs.edit().clear().putBoolean(KEY_ONBOARDING, true).apply()
@@ -139,6 +155,7 @@ class AssistantRepository private constructor(context: Context) {
         _directCallingEnabled.value = false
         _sensitivity.value = 0.5f
         _historyEnabled.value = false
+        _wakeWordName.value = DEFAULT_WAKE_WORD_NAME
         _assistantState.value = AssistantState.IDLE
         _statusText.value = "Idle"
         secureKeyStore.clear()
@@ -154,6 +171,8 @@ class AssistantRepository private constructor(context: Context) {
         private const val KEY_SENSITIVITY = "wake_sensitivity"
         private const val KEY_HISTORY = "history_enabled"
         private const val KEY_AI_HISTORY = "ai_history"
+        private const val KEY_WAKE_WORD_NAME = "wake_word_name"
+        const val DEFAULT_WAKE_WORD_NAME = "Arc"
 
         @Volatile
         private var INSTANCE: AssistantRepository? = null

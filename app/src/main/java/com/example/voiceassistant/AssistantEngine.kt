@@ -35,11 +35,17 @@ class AssistantEngine private constructor(context: Context) {
     )
     private val connectivity = ConnectivityManager(appContext)
     private val historyStore = HistoryStore(appContext)
+    // Use Porcupine only when a key and a custom keyword model are both present.
+    // Otherwise use the on-device speech detector for the name set in Settings ("Hey Arc").
+    private val usingPorcupine: Boolean =
+        BuildConfig.PORCUPINE_ACCESS_KEY.isNotBlank() &&
+            PorcupineWakeWordDetector.hasCustomKeyword(appContext)
+
     private val wakeWordDetector: WakeWordDetector =
-        if (BuildConfig.PORCUPINE_ACCESS_KEY.isBlank()) {
-            FakeWakeWordDetector(appContext)
-        } else {
+        if (usingPorcupine) {
             PorcupineWakeWordDetector(appContext) { repository.sensitivity.value }
+        } else {
+            SpeechWakeWordDetector(appContext) { repository.wakeWordName.value }
         }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -91,8 +97,8 @@ class AssistantEngine private constructor(context: Context) {
         }
     }
 
-    /** Label of the active wake word, for example "Porcupine" or "Arch". */
-    fun wakeWordLabel(): String = PorcupineWakeWordDetector.label(appContext)
+    /** Phrase the user says to wake the assistant, for example "Hey Arc". */
+    fun wakeWordLabel(): String = WakeWordMatcher.displayPhrase(repository.wakeWordName.value)
 
     // ---------- Push-to-talk (chat screen) ----------
 
@@ -275,10 +281,10 @@ class AssistantEngine private constructor(context: Context) {
             _statusText.value = message
             return true
         }
-        val message = if (BuildConfig.PORCUPINE_ACCESS_KEY.isBlank()) {
-            "Wake word needs PORCUPINE_ACCESS_KEY in local.properties"
+        val message = if (usingPorcupine) {
+            "Wake word failed to start. Check the Porcupine key and model."
         } else {
-            "Wake word failed to start"
+            "Wake word failed to start. Check microphone permission."
         }
         repository.setState(AssistantState.IDLE)
         repository.setStatusText(message)

@@ -201,6 +201,9 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
             }
         )
     }
+    val wakeName by viewModel.wakeWordName.collectAsState()
+    var wakeWordInput by remember(wakeName) { mutableStateOf(wakeName) }
+    var wakeWordStatus by remember { mutableStateOf("") }
     val wakeWord = viewModel.wakeWordLabel()
     val wakeLabel = stringResource(R.string.wake_word_label, wakeWord)
     val sensitivityLabel = stringResource(
@@ -257,6 +260,17 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = {
+                viewModel.clearApiKey()
+                apiKeyInput = ""
+                keyStatus = context.getString(R.string.key_removed)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.remove_key))
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -284,6 +298,37 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        OutlinedTextField(
+            value = wakeWordInput,
+            onValueChange = { wakeWordInput = it },
+            label = { Text(stringResource(R.string.wake_word_name_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.wake_word_name_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = {
+                viewModel.setWakeWordName(wakeWordInput)
+                wakeWordStatus = context.getString(R.string.wake_word_saved, viewModel.wakeWordLabel())
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.save_wake_word))
+        }
+        if (wakeWordStatus.isNotBlank()) {
+            Text(
+                text = wakeWordStatus,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -343,6 +388,25 @@ fun SettingsScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifier) {
         }
         Text(
             text = stringResource(R.string.history_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = stringResource(R.string.security_title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = stringResource(R.string.security_key_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = stringResource(R.string.security_data_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

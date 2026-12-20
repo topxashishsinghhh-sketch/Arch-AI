@@ -100,7 +100,8 @@ class ReminderCommand : Command {
     }
 
     override suspend fun execute(transcript: String, context: Context): CommandResult {
-        if (!transcript.startsWith("remind me")) {
+        val lower = transcript.lowercase().trim()
+        if (!lower.startsWith("remind me")) {
             val next = Settings.System.getString(context.contentResolver, Settings.System.NEXT_ALARM_FORMATTED)
             return if (next.isNullOrBlank()) {
                 CommandResult.Handled("You have no alarm set.")

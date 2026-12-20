@@ -2,14 +2,12 @@ package com.example.voiceassistant
 
 import android.content.Context
 import android.util.Log
-import ai.picovoice.porcupine.Porcupine
 import ai.picovoice.porcupine.PorcupineManager
 import ai.picovoice.porcupine.PorcupineManagerCallback
 
 /**
- * Real wake word detector backed by Picovoice Porcupine.
- * If the app has a custom keyword file in assets/wake_word.ppn, it uses that ("Arch").
- * Otherwise it uses the built-in "Porcupine" keyword. The sensitivity comes from Settings.
+ * Porcupine wake word detector. It uses the custom keyword model in assets/wake_word.ppn.
+ * The sensitivity comes from Settings.
  */
 class PorcupineWakeWordDetector(
     private val context: Context,
@@ -31,11 +29,7 @@ class PorcupineWakeWordDetector(
             val builder = PorcupineManager.Builder()
                 .setAccessKey(accessKey)
                 .setSensitivity(sensitivity)
-            if (hasCustomKeyword(context)) {
-                builder.setKeywordPath(CUSTOM_KEYWORD_ASSET)
-            } else {
-                builder.setKeyword(Porcupine.BuiltInKeyword.PORCUPINE)
-            }
+            builder.setKeywordPath(CUSTOM_KEYWORD_ASSET)
             porcupineManager = builder.build(context.applicationContext, object : PorcupineManagerCallback {
                 override fun invoke(keywordIndex: Int) {
                     listener?.invoke()
@@ -67,11 +61,9 @@ class PorcupineWakeWordDetector(
 
     companion object {
         private const val TAG = "PorcupineWakeWord"
-        const val WAKE_WORD = "Porcupine"
-        const val CUSTOM_WAKE_WORD = "Arch"
         const val CUSTOM_KEYWORD_ASSET = "wake_word.ppn"
 
-        /** True when the app ships a custom keyword model for "Arch". */
+        /** True when the app ships a custom keyword model. */
         fun hasCustomKeyword(context: Context): Boolean {
             return try {
                 context.assets.open(CUSTOM_KEYWORD_ASSET).close()
@@ -80,9 +72,5 @@ class PorcupineWakeWordDetector(
                 false
             }
         }
-
-        /** The wake word shown to the user. */
-        fun label(context: Context): String =
-            if (hasCustomKeyword(context)) CUSTOM_WAKE_WORD else WAKE_WORD
     }
 }

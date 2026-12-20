@@ -30,6 +30,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     val sensitivity = repository.sensitivity
     val historyEnabled = repository.historyEnabled
     val assistantState = repository.assistantState
+    val wakeWordName = repository.wakeWordName
 
     fun onMicPressed() {
         engine.onMicPressed()
@@ -72,11 +73,19 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         repository.setHistoryEnabled(enabled)
     }
 
-    fun setApiKey(apiKey: String) {
-        repository.setApiKey(apiKey)
+    fun setApiKey(apiKey: String): Boolean {
+        return repository.setApiKey(apiKey)
     }
 
     fun hasApiKey(): Boolean = repository.hasApiKey()
+
+    fun clearApiKey() {
+        repository.clearApiKey()
+    }
+
+    fun setWakeWordName(name: String) {
+        repository.setWakeWordName(name)
+    }
 
     /** Stops hands-free mode, clears history, settings, and the stored API key. */
     fun deleteAllData(context: Context) {

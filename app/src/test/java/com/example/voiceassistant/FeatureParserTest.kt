@@ -66,6 +66,19 @@ class FeatureParserTest {
     }
 
     @Test
+    fun matchesWakeWordPhrases() {
+        assertTrue(WakeWordMatcher.matches("Hey Arc", "Arc"))
+        assertTrue(WakeWordMatcher.matches("hey arc open youtube", "Arc"))
+        assertTrue(WakeWordMatcher.matches("Arc, what time is it", "Arc"))
+        assertTrue(WakeWordMatcher.matches("Hey Nova", "Nova"))
+        assertFalse(WakeWordMatcher.matches("open the architecture", "Arc"))
+        assertFalse(WakeWordMatcher.matches("hello there", "Arc"))
+        assertEquals("Hey Arc", WakeWordMatcher.displayPhrase("Arc"))
+        assertEquals("Hey Arc", WakeWordMatcher.displayPhrase("Hey Arc"))
+        assertEquals("arc", WakeWordMatcher.coreName("Hey Arc"))
+    }
+
+    @Test
     fun aiErrorMessagesAreHumanReadable() {
         assertEquals("Invalid API key. Check it in Settings.", aiErrorMessageForCode(403))
         assertTrue(aiErrorMessageForCode(429).contains("busy"))

@@ -73,9 +73,10 @@ class CommandRouter(
     }
 
     suspend fun route(transcript: String): CommandResult {
-        val command = match(transcript) ?: return CommandResult.NotACommand
+        val cleaned = clean(transcript)
+        val command = match(cleaned) ?: return CommandResult.NotACommand
         val ctx = context ?: return CommandResult.NotACommand
-        return command.execute(transcript.trim(), ctx)
+        return command.execute(cleaned, ctx)
     }
 
     fun addCommand(command: Command) {
@@ -83,8 +84,15 @@ class CommandRouter(
     }
 
     companion object {
+        /** Collapses spaces and removes trailing punctuation from speech output. */
+        fun clean(transcript: String): String =
+            transcript.trim()
+                .replace(Regex("\\s+"), " ")
+                .trimEnd('.', '!', '?', ',')
+                .trim()
+
         fun normalize(transcript: String): String =
-            transcript.lowercase().trim().replace(Regex("\\s+"), " ")
+            clean(transcript).lowercase()
 
         /** Words that cancel a pending question without touching the phone. */
         fun isCancelPhrase(transcript: String): Boolean {

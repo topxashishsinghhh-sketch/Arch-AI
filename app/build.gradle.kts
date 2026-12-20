@@ -9,7 +9,7 @@ plugins {
 
 val localProps = Properties()
 rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { localProps.load(it) }
-val modelNameValue = localProps.getProperty("MODEL_NAME") ?: "gemini-1.5-flash"
+val modelNameValue = localProps.getProperty("MODEL_NAME") ?: "gemini-3.5-flash-lite"
 val porcupineKeyValue = localProps.getProperty("PORCUPINE_ACCESS_KEY") ?: ""
 
 val keystoreProps = Properties()

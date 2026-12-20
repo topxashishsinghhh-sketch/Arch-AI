@@ -19,22 +19,24 @@ class SecureKeyStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun save(apiKey: String) {
-        val trimmed = apiKey.trim()
+    /** Saves the key. Returns true only when the key can be read back. */
+    fun save(apiKey: String): Boolean {
+        val trimmed = apiKey.filterNot { it.isWhitespace() }
         if (trimmed.isEmpty()) {
             clear()
-            return
+            return false
         }
-        try {
+        return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
             val iv = cipher.iv
             val encrypted = cipher.doFinal(trimmed.toByteArray(Charsets.UTF_8))
             val combined = iv + encrypted
             val encoded = Base64.encodeToString(combined, Base64.NO_WRAP)
-            prefs.edit().putString(KEY_API, encoded).apply()
+            val saved = prefs.edit().putString(KEY_API, encoded).commit()
+            saved && load() == trimmed
         } catch (e: Exception) {
-            prefs.edit().remove(KEY_API).apply()
+            false
         }
     }
 

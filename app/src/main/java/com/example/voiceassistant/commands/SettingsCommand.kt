@@ -14,9 +14,10 @@ class SettingsCommand : Command {
     }
 
     override suspend fun execute(transcript: String, context: Context): CommandResult {
+        val lower = transcript.lowercase()
         val intent = when {
-            transcript.contains("wifi") || transcript.contains("wi-fi") -> Intent(Settings.ACTION_WIFI_SETTINGS)
-            transcript.contains("bluetooth") -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            lower.contains("wifi") || lower.contains("wi-fi") -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            lower.contains("bluetooth") -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
             else -> Intent(Settings.ACTION_SETTINGS)
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
