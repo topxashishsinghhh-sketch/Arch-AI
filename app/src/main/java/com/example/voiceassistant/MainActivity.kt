@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -71,7 +73,29 @@ import com.google.accompanist.permissions.rememberPermissionState
 
 @Composable
 fun ArchTheme(content: @Composable () -> Unit) {
-    val colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
+    // Futuristic dark identity: deep black, charcoal surfaces, violet accents.
+    val colorScheme = darkColorScheme(
+        primary = Color(0xFF8B5CF6),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFF2E1A5E),
+        onPrimaryContainer = Color(0xFFEDE9FE),
+        secondary = Color(0xFFA78BFA),
+        onSecondary = Color(0xFF160B2E),
+        secondaryContainer = Color(0xFF1F1835),
+        onSecondaryContainer = Color(0xFFE9E3FF),
+        tertiary = Color(0xFFC4B5FD),
+        onTertiary = Color(0xFF120726),
+        tertiaryContainer = Color(0xFF241A3D),
+        onTertiaryContainer = Color(0xFFEDE9FE),
+        background = Color(0xFF07070C),
+        onBackground = Color(0xFFEDE9FE),
+        surface = Color(0xFF101018),
+        onSurface = Color(0xFFEDE9FE),
+        surfaceVariant = Color(0xFF191927),
+        onSurfaceVariant = Color(0xFFB9B4D0),
+        outline = Color(0xFF3B3558),
+        error = Color(0xFFF87171)
+    )
     MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
@@ -314,6 +338,19 @@ fun SettingsScreen(
     val historyEnabled by viewModel.historyEnabled.collectAsState()
     val pauseWakeOnScreenOff by viewModel.pauseWakeWhenScreenOff.collectAsState()
     var sensitivityValue by remember(sensitivity) { mutableStateOf(sensitivity) }
+    val preferredName by viewModel.preferredName.collectAsState()
+    val language by viewModel.recognizerLanguage.collectAsState()
+    val personality by viewModel.personality.collectAsState()
+    val speechRate by viewModel.speechRate.collectAsState()
+    val voiceVolume by viewModel.voiceVolume.collectAsState()
+    val musicApp by viewModel.musicApp.collectAsState()
+    val favouriteMusic by viewModel.favouriteMusic.collectAsState()
+    var preferredNameInput by remember(preferredName) { mutableStateOf(preferredName) }
+    var nameStatus by remember { mutableStateOf("") }
+    var speechRateValue by remember(speechRate) { mutableStateOf(speechRate) }
+    var voiceVolumeValue by remember(voiceVolume) { mutableStateOf(voiceVolume) }
+    var favouriteMusicInput by remember(favouriteMusic) { mutableStateOf(favouriteMusic) }
+    var musicStatus by remember { mutableStateOf("") }
 
     var apiKeyInput by remember { mutableStateOf("") }
     var keyStatus by remember {
@@ -530,6 +567,192 @@ fun SettingsScreen(
             Switch(
                 checked = pauseWakeOnScreenOff,
                 onCheckedChange = { viewModel.setPauseWakeOnScreenOff(it) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.section_personalization),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        OutlinedTextField(
+            value = preferredNameInput,
+            onValueChange = { preferredNameInput = it },
+            label = { Text(stringResource(R.string.preferred_name_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = stringResource(R.string.preferred_name_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = {
+                viewModel.setPreferredName(preferredNameInput)
+                nameStatus = context.getString(R.string.name_saved)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.save_name))
+        }
+        if (nameStatus.isNotBlank()) {
+            Text(
+                text = nameStatus,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.language_label),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ArcChoice(
+                label = stringResource(R.string.language_auto),
+                selected = language == SpeechLanguage.AUTO,
+                onClick = { viewModel.setRecognizerLanguage(SpeechLanguage.AUTO) }
+            )
+            ArcChoice(
+                label = stringResource(R.string.language_english),
+                selected = language == SpeechLanguage.ENGLISH,
+                onClick = { viewModel.setRecognizerLanguage(SpeechLanguage.ENGLISH) }
+            )
+            ArcChoice(
+                label = stringResource(R.string.language_hindi),
+                selected = language == SpeechLanguage.HINDI,
+                onClick = { viewModel.setRecognizerLanguage(SpeechLanguage.HINDI) }
+            )
+            ArcChoice(
+                label = stringResource(R.string.language_hinglish),
+                selected = language == SpeechLanguage.HINGLISH,
+                onClick = { viewModel.setRecognizerLanguage(SpeechLanguage.HINGLISH) }
+            )
+        }
+        Text(
+            text = stringResource(R.string.language_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.personality_label),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ArcChoice(
+                label = stringResource(R.string.personality_friendly),
+                selected = personality == AssistantRepository.PERSONALITY_FRIENDLY,
+                onClick = { viewModel.setPersonality(AssistantRepository.PERSONALITY_FRIENDLY) },
+                modifier = Modifier.weight(1f)
+            )
+            ArcChoice(
+                label = stringResource(R.string.personality_brief),
+                selected = personality == AssistantRepository.PERSONALITY_BRIEF,
+                onClick = { viewModel.setPersonality(AssistantRepository.PERSONALITY_BRIEF) },
+                modifier = Modifier.weight(1f)
+            )
+            ArcChoice(
+                label = stringResource(R.string.personality_playful),
+                selected = personality == AssistantRepository.PERSONALITY_PLAYFUL,
+                onClick = { viewModel.setPersonality(AssistantRepository.PERSONALITY_PLAYFUL) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.section_voice),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(stringResource(R.string.speech_rate_label, "%.2f".format(speechRateValue)))
+        Slider(
+            value = speechRateValue,
+            onValueChange = { speechRateValue = it },
+            onValueChangeFinished = { viewModel.setSpeechRate(speechRateValue) },
+            valueRange = 0.7f..1.4f,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(stringResource(R.string.voice_volume_label, "%d%%".format((voiceVolumeValue * 100).toInt())))
+        Slider(
+            value = voiceVolumeValue,
+            onValueChange = { voiceVolumeValue = it },
+            onValueChangeFinished = { viewModel.setVoiceVolume(voiceVolumeValue) },
+            valueRange = 0.2f..1.0f,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.section_music),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = stringResource(R.string.music_app_label),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ArcChoice(
+                label = stringResource(R.string.music_youtube),
+                selected = musicApp == MusicPlatform.YOUTUBE.key,
+                onClick = { viewModel.setMusicApp(MusicPlatform.YOUTUBE.key) }
+            )
+            ArcChoice(
+                label = stringResource(R.string.music_ytmusic),
+                selected = musicApp == MusicPlatform.YOUTUBE_MUSIC.key,
+                onClick = { viewModel.setMusicApp(MusicPlatform.YOUTUBE_MUSIC.key) }
+            )
+            ArcChoice(
+                label = stringResource(R.string.music_spotify),
+                selected = musicApp == MusicPlatform.SPOTIFY.key,
+                onClick = { viewModel.setMusicApp(MusicPlatform.SPOTIFY.key) }
+            )
+        }
+        OutlinedTextField(
+            value = favouriteMusicInput,
+            onValueChange = { favouriteMusicInput = it },
+            label = { Text(stringResource(R.string.favourite_music_label)) },
+            placeholder = { Text(stringResource(R.string.favourite_music_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = {
+                viewModel.setFavouriteMusic(favouriteMusicInput)
+                musicStatus = context.getString(R.string.music_saved)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.save_music))
+        }
+        if (musicStatus.isNotBlank()) {
+            Text(
+                text = musicStatus,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -827,6 +1050,7 @@ fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifie
     val handsFreeEnabled by viewModel.handsFreeEnabled.collectAsState()
     val assistantState by viewModel.assistantState.collectAsState()
     val listState = rememberLazyListState()
+    var typedInput by remember { mutableStateOf("") }
 
     val audioPermissionState = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
     val wakeWord = viewModel.wakeWordLabel()
@@ -972,16 +1196,55 @@ fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifie
             }
         }
 
+        if (messages.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                OutlinedButton(onClick = { viewModel.clearConversation() }) {
+                    Text(stringResource(R.string.clear_chat))
+                }
+            }
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(messages) { message ->
                 ChatMessageItem(message = message)
+            }
+        }
+
+        // Typed input works for all modes, including hands-free.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = typedInput,
+                onValueChange = { typedInput = it },
+                placeholder = { Text(stringResource(R.string.chat_input_hint)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    val text = typedInput.trim()
+                    if (text.isNotEmpty()) {
+                        typedInput = ""
+                        viewModel.submitText(text)
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.send))
             }
         }
 
@@ -1055,6 +1318,24 @@ fun VoiceAssistantScreen(viewModel: VoiceViewModel, modifier: Modifier = Modifie
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ArcChoice(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (selected) {
+        Button(onClick = onClick, modifier = modifier) {
+            Text(label, maxLines = 1)
+        }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier) {
+            Text(label, maxLines = 1)
         }
     }
 }

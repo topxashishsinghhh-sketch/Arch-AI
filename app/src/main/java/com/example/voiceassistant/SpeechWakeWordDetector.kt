@@ -16,7 +16,8 @@ import android.speech.SpeechRecognizer
  */
 class SpeechWakeWordDetector(
     private val context: Context,
-    private val wakeNameProvider: () -> String
+    private val wakeNameProvider: () -> String,
+    private val languageTagProvider: () -> String = { "en-IN" }
 ) : WakeWordDetector {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -82,10 +83,13 @@ class SpeechWakeWordDetector(
                 restartAfterFailure(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600L else 500L)
             }
         })
+        val languageTag = languageTagProvider()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
         }
         try {
             r.startListening(intent)

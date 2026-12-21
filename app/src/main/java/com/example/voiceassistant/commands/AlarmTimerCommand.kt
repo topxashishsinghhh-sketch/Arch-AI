@@ -11,6 +11,9 @@ object AlarmParser {
         val t = transcript.lowercase()
         var match = Regex("\\b(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)\\b").find(t)
         if (match == null) {
+            match = Regex("\\b(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:baje|bje|o'?clock)\\b").find(t)
+        }
+        if (match == null) {
             match = Regex("\\bfor\\s+(\\d{1,2})(?:[:.](\\d{2}))?\\b").find(t)
         }
         if (match == null) return null
@@ -21,6 +24,21 @@ object AlarmParser {
         if (hour !in 0..23 || minute !in 0..59) return null
         if (suffix == "pm" && hour < 12) hour += 12
         if (suffix == "am" && hour == 12) hour = 0
+
+        // Hindi and Hinglish time periods: subah = morning, shaam = evening, raat = night.
+        if (suffix != "am" && suffix != "pm") {
+            val morning = Regex("\\b(subah|savere|sawere|morning)\\b").containsMatchIn(t) ||
+                t.contains("सुबह")
+            val afternoon = Regex("\\b(dopahar|dopahair|afternoon)\\b").containsMatchIn(t) ||
+                t.contains("दोपहर")
+            val evening = Regex("\\b(shaam|sham|shyaam|evening)\\b").containsMatchIn(t) ||
+                t.contains("शाम")
+            val night = Regex("\\b(raat|raat|night)\\b").containsMatchIn(t) ||
+                t.contains("रात")
+            if (morning && hour == 12) hour = 0
+            if ((afternoon || evening || night) && hour in 1..11) hour += 12
+            if (night && hour == 12) hour = 0
+        }
         return hour to minute
     }
 

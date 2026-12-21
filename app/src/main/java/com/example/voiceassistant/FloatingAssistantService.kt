@@ -93,7 +93,11 @@ class FloatingAssistantService : Service() {
             showPanel()
         }
         // Keep wake-word listening alive while the floating window runs in the background.
-        if (engine.repository.handsFreeEnabled.value && !engine.handsFreeActive.value) {
+        if (engine.repository.handsFreeEnabled.value && !engine.handsFreeActive.value &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            upgradeToMicrophoneService()
             engine.startHandsFree()
         }
         if (!engine.repository.handsFreeEnabled.value || AssistantService.isRunning) {
@@ -520,6 +524,7 @@ class FloatingAssistantService : Service() {
             statusView?.text = getString(R.string.mic_permission_required)
             return
         }
+        upgradeToMicrophoneService()
         engine.onMicPressed()
     }
 
@@ -623,21 +628,36 @@ class FloatingAssistantService : Service() {
     // ---------- Notification ----------
 
     private fun startForegroundCompat(notification: Notification) {
+        val micGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        val wantsMic = engine.repository.handsFreeEnabled.value && micGranted
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val type = if (wantsMic) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            }
+            startForeground(notificationId, notification, type)
+        } else {
+            // Android 10 to 13 use the manifest types. Sound access is checked when the mic is used.
+            startForeground(notificationId, notification)
+        }
+    }
+
+    /** Adds the microphone service type on Android 14+ before Arc listens from the overlay. */
+    private fun upgradeToMicrophoneService() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        try {
             startForeground(
                 notificationId,
-                notification,
+                createNotification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            )
-        } else {
-            startForeground(notificationId, notification)
+        } catch (e: Exception) {
+            // Keep the overlay alive even if the type upgrade is blocked.
         }
     }
 

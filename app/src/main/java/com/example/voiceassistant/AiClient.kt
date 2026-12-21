@@ -59,11 +59,18 @@ internal fun aiErrorMessageForCode(code: Int): String = when (code) {
     else -> "The AI service returned an error."
 }
 
+internal val DEFAULT_SYSTEM_PROMPT =
+    "You are Arc, a concise voice assistant on a phone. " +
+        "Reply in the same language or language mix the user uses, including English, Hindi, and Hinglish. " +
+        "Reply in 1-3 short sentences suitable for speaking aloud. " +
+        "Do not use markdown, lists, or emoji."
+
 class AiClient(
     private val apiKeyProvider: () -> String,
     private val modelName: String = BuildConfig.MODEL_NAME,
     private val loadHistory: () -> List<ChatTurn> = { emptyList() },
-    private val saveHistory: (List<ChatTurn>) -> Unit = {}
+    private val saveHistory: (List<ChatTurn>) -> Unit = {},
+    private val systemPromptProvider: () -> String = { DEFAULT_SYSTEM_PROMPT }
 ) {
 
     private val client = OkHttpClient.Builder()
@@ -78,10 +85,6 @@ class AiClient(
 
     // Last few turns, newest last. Gemini uses "user" and "model" roles.
     private val conversationHistory = mutableListOf<ChatTurn>()
-
-    private val systemPrompt =
-        "You are Arc, a concise voice assistant on a phone. Reply in 1-3 short sentences suitable for speaking aloud. " +
-            "Do not use markdown, lists, or emoji."
 
     /**
      * Sends one user message and streams the reply.
@@ -196,7 +199,7 @@ class AiClient(
         val request = buildJsonObject {
             putJsonObject("systemInstruction") {
                 putJsonArray("parts") {
-                    add(buildJsonObject { put("text", systemPrompt) })
+                    add(buildJsonObject { put("text", systemPromptProvider()) })
                 }
             }
             put("contents", buildJsonArray {

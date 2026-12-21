@@ -10,7 +10,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-class SpeechToText(private val context: Context) {
+class SpeechToText(
+    private val context: Context,
+    private val languageProvider: () -> String = { SpeechLanguage.AUTO }
+) {
     
     sealed class SpeechEvent {
         object ListeningStarted : SpeechEvent()
@@ -66,10 +69,13 @@ class SpeechToText(private val context: Context) {
             })
         }
         
+        val language = SpeechLanguage.recognizerTag(languageProvider())
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
         }
         
         speechRecognizer?.startListening(intent)

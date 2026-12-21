@@ -34,6 +34,13 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     val wakeWordName = repository.wakeWordName
     val serviceIssue = repository.serviceIssue
     val settingsLockEnabled = repository.settingsLockEnabled
+    val recognizerLanguage = repository.recognizerLanguage
+    val speechRate = repository.speechRate
+    val voiceVolume = repository.voiceVolume
+    val musicApp = repository.musicApp
+    val favouriteMusic = repository.favouriteMusic
+    val preferredName = repository.preferredName
+    val personality = repository.personality
 
     fun onMicPressed() {
         engine.onMicPressed()
@@ -97,6 +104,42 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setWakeWordName(name: String) {
         repository.setWakeWordName(name)
+    }
+
+    fun setRecognizerLanguage(pref: String) {
+        repository.setRecognizerLanguage(pref)
+    }
+
+    fun setSpeechRate(rate: Float) {
+        repository.setSpeechRate(rate)
+    }
+
+    fun setVoiceVolume(volume: Float) {
+        repository.setVoiceVolume(volume)
+    }
+
+    fun setMusicApp(app: String) {
+        repository.setMusicApp(app)
+    }
+
+    fun setFavouriteMusic(text: String) {
+        repository.setFavouriteMusic(text)
+    }
+
+    fun setPreferredName(name: String) {
+        repository.setPreferredName(name)
+    }
+
+    fun setPersonality(value: String) {
+        repository.setPersonality(value)
+    }
+
+    fun submitText(text: String) {
+        engine.submitText(text)
+    }
+
+    fun clearConversation() {
+        engine.clearConversation()
     }
 
     fun hasSettingsPin(): Boolean = repository.hasSettingsPin()

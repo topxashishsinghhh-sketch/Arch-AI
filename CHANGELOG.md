@@ -2,6 +2,24 @@
 
 All notable changes to Arc are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- Hindi and Hinglish command support: `kholo`, `sunao`, `chalao`, `lagao`, `call karo`, and Devanagari command words.
+- Music commands for Spotify, YouTube, and YouTube Music. `play my favourite music` uses the saved music app and favourite music.
+- Personalization settings: preferred name, speech and reply language (Auto, English, Hindi, Hinglish), personality, speaking speed, voice volume, preferred music app, and favourite music.
+- Typed message input on the main screen and a Clear chat button.
+- App opening for Spotify, YouTube Music, Instagram, Gmail, Maps, and the Camera app, with launch checks.
+- Hindi time words for alarms and reminders: `baje`, `subah`, `dopahar`, `shaam`, `raat`.
+- Dark violet and charcoal futuristic theme.
+
+### Changed
+- Gemini replies now use the user's name, personality, and same-language instructions.
+- Text-to-speech now applies the chosen language, speed, and volume.
+- Speech recognition now sends the chosen language tag.
+- Wake word matching now accepts Hindi spellings such as `आर्क`.
+- The floating window asks for the microphone service type only when it really listens.
+
 ## [1.2.5] - 2026-12-20
 
 ### Changed

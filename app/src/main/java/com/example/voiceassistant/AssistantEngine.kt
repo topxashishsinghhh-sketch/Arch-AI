@@ -39,13 +39,19 @@ class AssistantEngine private constructor(context: Context) {
 
     private val appContext = context.applicationContext
     val repository: AssistantRepository = AssistantRepository.getInstance(appContext)
-    private val speechToText = SpeechToText(appContext)
-    private val tts = TextToSpeechManager(appContext)
+    private val speechToText = SpeechToText(appContext) { repository.recognizerLanguage.value }
+    private val tts = TextToSpeechManager(
+        context = appContext,
+        languageProvider = { repository.recognizerLanguage.value },
+        rateProvider = { repository.speechRate.value },
+        volumeProvider = { repository.voiceVolume.value }
+    )
     private val router = CommandRouter(appContext)
     private val aiClient = AiClient(
         apiKeyProvider = { repository.getApiKey() },
         loadHistory = { repository.loadAiHistory() },
-        saveHistory = { repository.saveAiHistory(it) }
+        saveHistory = { repository.saveAiHistory(it) },
+        systemPromptProvider = { repository.buildSystemPrompt() }
     )
     private val connectivity = ConnectivityManager(appContext)
     private val historyStore = HistoryStore(appContext)
@@ -59,7 +65,11 @@ class AssistantEngine private constructor(context: Context) {
         if (usingPorcupine) {
             PorcupineWakeWordDetector(appContext) { repository.sensitivity.value }
         } else {
-            SpeechWakeWordDetector(appContext) { repository.wakeWordName.value }
+            SpeechWakeWordDetector(
+                context = appContext,
+                wakeNameProvider = { repository.wakeWordName.value },
+                languageTagProvider = { "en-IN" }
+            )
         }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -803,6 +813,17 @@ class AssistantEngine private constructor(context: Context) {
     }
 
     // ---------- Data management ----------
+
+    /** Clears the visible conversation and the saved history, but keeps settings and API key. */
+    fun clearConversation() {
+        scope.launch {
+            historyStore.clear()
+            aiClient.clearHistory()
+            _messages.value = emptyList()
+            _prompt.value = Prompt.None
+            _partialAnswer.value = ""
+        }
+    }
 
     fun clearAllData(context: Context) {
         repository.setHandsFreeEnabled(false)

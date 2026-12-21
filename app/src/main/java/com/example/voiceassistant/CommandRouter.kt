@@ -65,19 +65,20 @@ class CommandRouter(
         commands.add(ReadNotificationsCommand())
         commands.add(NavigateCommand())
         commands.add(YouTubeCommand())
+        commands.add(MusicCommand())
         commands.add(SettingsCommand())
         commands.add(OpenUrlCommand())
         commands.add(OpenAppCommand())
     }
 
     fun match(transcript: String): Command? {
-        val normalized = normalize(transcript)
+        val normalized = normalize(CommandNormalizer.normalize(clean(transcript)))
         if (normalized.isEmpty()) return null
         return commands.firstOrNull { it.matches(normalized) }
     }
 
     suspend fun route(transcript: String): CommandResult {
-        val cleaned = clean(transcript)
+        val cleaned = CommandNormalizer.normalize(clean(transcript))
         val command = match(cleaned) ?: return CommandResult.NotACommand
         val ctx = context ?: return CommandResult.NotACommand
         return command.execute(cleaned, ctx)

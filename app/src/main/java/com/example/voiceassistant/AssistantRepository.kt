@@ -69,6 +69,29 @@ class AssistantRepository private constructor(context: Context) {
     private val _settingsLockEnabled = MutableStateFlow(prefs.getString(KEY_SETTINGS_PIN_HASH, null) != null)
     val settingsLockEnabled: StateFlow<Boolean> = _settingsLockEnabled.asStateFlow()
 
+    private val _recognizerLanguage = MutableStateFlow(
+        SpeechLanguage.normalize(prefs.getString(KEY_LANGUAGE, SpeechLanguage.AUTO))
+    )
+    val recognizerLanguage: StateFlow<String> = _recognizerLanguage.asStateFlow()
+
+    private val _speechRate = MutableStateFlow(prefs.getFloat(KEY_SPEECH_RATE, 1.0f))
+    val speechRate: StateFlow<Float> = _speechRate.asStateFlow()
+
+    private val _voiceVolume = MutableStateFlow(prefs.getFloat(KEY_VOICE_VOLUME, 1.0f))
+    val voiceVolume: StateFlow<Float> = _voiceVolume.asStateFlow()
+
+    private val _musicApp = MutableStateFlow(prefs.getString(KEY_MUSIC_APP, MUSIC_YOUTUBE) ?: MUSIC_YOUTUBE)
+    val musicApp: StateFlow<String> = _musicApp.asStateFlow()
+
+    private val _favouriteMusic = MutableStateFlow(prefs.getString(KEY_FAVOURITE_MUSIC, "") ?: "")
+    val favouriteMusic: StateFlow<String> = _favouriteMusic.asStateFlow()
+
+    private val _preferredName = MutableStateFlow(prefs.getString(KEY_PREFERRED_NAME, "") ?: "")
+    val preferredName: StateFlow<String> = _preferredName.asStateFlow()
+
+    private val _personality = MutableStateFlow(prefs.getString(KEY_PERSONALITY, PERSONALITY_FRIENDLY) ?: PERSONALITY_FRIENDLY)
+    val personality: StateFlow<String> = _personality.asStateFlow()
+
     private val toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
 
     fun setState(state: AssistantState) {
@@ -123,6 +146,71 @@ class AssistantRepository private constructor(context: Context) {
 
     fun setServiceIssue(issue: ServiceIssue) {
         _serviceIssue.value = issue
+    }
+
+    fun setRecognizerLanguage(pref: String) {
+        val value = SpeechLanguage.normalize(pref)
+        _recognizerLanguage.value = value
+        prefs.edit().putString(KEY_LANGUAGE, value).apply()
+    }
+
+    fun setSpeechRate(rate: Float) {
+        val clamped = rate.coerceIn(0.6f, 1.6f)
+        _speechRate.value = clamped
+        prefs.edit().putFloat(KEY_SPEECH_RATE, clamped).apply()
+    }
+
+    fun setVoiceVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        _voiceVolume.value = clamped
+        prefs.edit().putFloat(KEY_VOICE_VOLUME, clamped).apply()
+    }
+
+    fun setMusicApp(app: String) {
+        val value = when (app) {
+            MusicPlatform.SPOTIFY.key -> MusicPlatform.SPOTIFY.key
+            MusicPlatform.YOUTUBE_MUSIC.key -> MusicPlatform.YOUTUBE_MUSIC.key
+            else -> MUSIC_YOUTUBE
+        }
+        _musicApp.value = value
+        prefs.edit().putString(KEY_MUSIC_APP, value).apply()
+    }
+
+    fun setFavouriteMusic(text: String) {
+        val cleaned = text.trim().take(120)
+        _favouriteMusic.value = cleaned
+        prefs.edit().putString(KEY_FAVOURITE_MUSIC, cleaned).apply()
+    }
+
+    fun setPreferredName(name: String) {
+        val cleaned = name.trim().take(40)
+        _preferredName.value = cleaned
+        prefs.edit().putString(KEY_PREFERRED_NAME, cleaned).apply()
+    }
+
+    fun setPersonality(value: String) {
+        val cleaned = when (value) {
+            PERSONALITY_BRIEF, PERSONALITY_PLAYFUL -> value
+            else -> PERSONALITY_FRIENDLY
+        }
+        _personality.value = cleaned
+        prefs.edit().putString(KEY_PERSONALITY, cleaned).apply()
+    }
+
+    /** Prompt for the AI conversation, built from the user's saved preferences. */
+    fun buildSystemPrompt(): String {
+        val name = _preferredName.value.trim()
+        val style = when (_personality.value) {
+            PERSONALITY_BRIEF -> "Be very brief."
+            PERSONALITY_PLAYFUL -> "Be warm and a little playful."
+            else -> "Be friendly and helpful."
+        }
+        val address = if (name.isNotEmpty()) "The user's name is $name. " else ""
+        return "You are Arc, a personal voice assistant on a phone. $address$style " +
+            "Reply in the same language or language mix the user uses, including English, Hindi, and Hinglish. " +
+            "Keep replies to 1-3 short sentences that sound natural when spoken aloud. " +
+            "Do not use markdown, lists, or emoji. " +
+            "If the user asks for a phone action you cannot do, say so clearly."
     }
 
     fun onboardingDone(): Boolean = prefs.getBoolean(KEY_ONBOARDING, false)
@@ -234,6 +322,13 @@ class AssistantRepository private constructor(context: Context) {
         _wakeWordName.value = DEFAULT_WAKE_WORD_NAME
         _floatingEnabled.value = false
         _settingsLockEnabled.value = false
+        _recognizerLanguage.value = SpeechLanguage.AUTO
+        _speechRate.value = 1.0f
+        _voiceVolume.value = 1.0f
+        _musicApp.value = MUSIC_YOUTUBE
+        _favouriteMusic.value = ""
+        _preferredName.value = ""
+        _personality.value = PERSONALITY_FRIENDLY
         _serviceIssue.value = ServiceIssue.NONE
         _assistantState.value = AssistantState.IDLE
         _statusText.value = "Idle"
@@ -254,7 +349,18 @@ class AssistantRepository private constructor(context: Context) {
         private const val KEY_FLOATING = "floating_enabled"
         private const val KEY_SETTINGS_PIN_SALT = "settings_pin_salt"
         private const val KEY_SETTINGS_PIN_HASH = "settings_pin_hash"
+        private const val KEY_LANGUAGE = "speech_language"
+        private const val KEY_SPEECH_RATE = "speech_rate"
+        private const val KEY_VOICE_VOLUME = "voice_volume"
+        private const val KEY_MUSIC_APP = "music_app"
+        private const val KEY_FAVOURITE_MUSIC = "favourite_music"
+        private const val KEY_PREFERRED_NAME = "preferred_name"
+        private const val KEY_PERSONALITY = "personality"
         const val DEFAULT_WAKE_WORD_NAME = "Arc"
+        const val MUSIC_YOUTUBE = "youtube"
+        const val PERSONALITY_FRIENDLY = "friendly"
+        const val PERSONALITY_BRIEF = "brief"
+        const val PERSONALITY_PLAYFUL = "playful"
 
         @Volatile
         private var INSTANCE: AssistantRepository? = null

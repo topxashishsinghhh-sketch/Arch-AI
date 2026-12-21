@@ -2,6 +2,7 @@ package com.example.voiceassistant
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.delay
@@ -14,7 +15,12 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
-class TextToSpeechManager(context: Context) {
+class TextToSpeechManager(
+    context: Context,
+    private val languageProvider: () -> String = { SpeechLanguage.AUTO },
+    private val rateProvider: () -> Float = { 1.0f },
+    private val volumeProvider: () -> Float = { 1.0f }
+) {
 
     private val audioFocus = AudioFocusManager(context)
     private var tts: TextToSpeech? = null
@@ -29,7 +35,7 @@ class TextToSpeechManager(context: Context) {
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.getDefault()
+                tts?.let { applyVoiceSettings(it) }
                 tts?.setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -65,6 +71,19 @@ class TextToSpeechManager(context: Context) {
         }
     }
 
+    private fun applyVoiceSettings(engine: TextToSpeech) {
+        val locale = SpeechLanguage.ttsLocale(languageProvider())
+        val result = engine.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.setLanguage(Locale.getDefault())
+        }
+        engine.setSpeechRate(rateProvider().coerceIn(0.6f, 1.6f))
+    }
+
+    private fun speechParams(): Bundle = Bundle().apply {
+        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volumeProvider().coerceIn(0f, 1f))
+    }
+
     private suspend fun awaitReady(timeoutMs: Long = 4000): Boolean {
         if (ready) return true
         return withTimeoutOrNull(timeoutMs) {
@@ -77,9 +96,10 @@ class TextToSpeechManager(context: Context) {
     fun speak(text: String) {
         if (text.isBlank()) return
         val engine = tts ?: return
+        applyVoiceSettings(engine)
         audioFocus.requestFocus()
         val utteranceId = UUID.randomUUID().toString()
-        val queued = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        val queued = engine.speak(text, TextToSpeech.QUEUE_FLUSH, speechParams(), utteranceId)
         if (queued == TextToSpeech.ERROR) audioFocus.abandonFocus()
     }
 
@@ -88,6 +108,7 @@ class TextToSpeechManager(context: Context) {
         if (text.isBlank()) return true
         if (!awaitReady()) return false
         val engine = tts ?: return false
+        applyVoiceSettings(engine)
         audioFocus.requestFocus()
         val utteranceId = UUID.randomUUID().toString()
         val ok = withTimeoutOrNull(timeoutMs) {
@@ -100,7 +121,7 @@ class TextToSpeechManager(context: Context) {
                     engine.stop()
                     audioFocus.abandonFocus()
                 }
-                val queued = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                val queued = engine.speak(text, TextToSpeech.QUEUE_FLUSH, speechParams(), utteranceId)
                 if (queued == TextToSpeech.ERROR) {
                     completions.remove(utteranceId)
                     if (continuation.isActive) continuation.resume(false)

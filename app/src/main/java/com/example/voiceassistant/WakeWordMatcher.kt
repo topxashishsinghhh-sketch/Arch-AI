@@ -6,7 +6,11 @@ object WakeWordMatcher {
 
     private fun normalize(text: String): String =
         text.lowercase()
-            .replace(Regex("[^a-z0-9\\s]"), " ")
+            // Common Hindi recognizer spellings of the default wake name.
+            .replace("आर्क", "arc")
+            .replace("नोवा", "nova")
+            .replace("हे ", "hey ")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 
