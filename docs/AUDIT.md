@@ -69,7 +69,7 @@ New work is done on the branch `feat/arc-2.0`.
 - API key handling is sound: Android Keystore, no key in Git, logs, or APK, encrypted history, backups off.
 - `ChatCrypto` falls back safely when decryption fails.
 - Gemini never gets direct device control. Commands run only through the local router.
-- Remaining risk: contact lookup by relation ("father") is not mapped to contact relation labels. It needs a contact name match. Keep the clarification flow.
+- Contact relation lookup ("father", "mummy", "didi") now reads contact relation labels with the granted contacts permission. It still asks for confirmation before dialing.
 - Onboarding privacy text is hardcoded English. Move it to strings later.
 
 ## 8. UI/UX problems
@@ -89,11 +89,11 @@ New work is done on the branch `feat/arc-2.0`.
 | 3 | Wake-word reliability: language-aware wake detector, Hindi name matching, clear limitations, optional Porcupine guide | This step |
 | 4 | Speech recognition and TTS: language selection, speed, volume, English/Hindi/Hinglish | This step |
 | 5 | Command engine: music, apps, alarms with Hindi time, structured results | This step |
-| 6 | Futuristic Compose UI: dark violet theme, animated orb, home screen, conversation screen | Next step |
-| 7 | Floating orb redesign: compact draggable orb, expandable panel, auto-minimize, animations | Next step |
-| 8 | Gemini improvements: personality, preferred name, same-language replies | This step |
-| 9 | Personalization UI and saved preferences | Partial (storage + settings controls) |
-| 10 | Tests, measurement, release build | This step (tests/build); full device test needs the phone |
+| 6 | Futuristic Compose UI: dark violet theme, animated orb, home screen, conversation screen | Done |
+| 7 | Floating orb redesign: compact draggable orb, expandable panel, auto-minimize, animations | Done |
+| 8 | Gemini improvements: personality, preferred name, same-language replies | Done |
+| 9 | Personalization UI and saved preferences | Done |
+| 10 | Tests, measurement, release build | Build and unit tests pass. Device test is blocked: no phone is connected by USB. |
 
 ## 10. Manual setup notes
 

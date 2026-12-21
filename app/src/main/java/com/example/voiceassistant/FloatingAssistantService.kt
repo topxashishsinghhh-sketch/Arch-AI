@@ -1,6 +1,7 @@
 package com.example.voiceassistant
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,16 +30,18 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
 
 /**
  * Floating assistant window.
- * Shows a small round button over other apps. Tap it to open a small slide panel
- * with the status, the last message, and the mic button.
+ * Shows a compact circular orb over other apps. Drag it anywhere. Tap it to open the
+ * conversation panel and start listening. The panel minimizes by itself after a command.
  * All logic lives in [AssistantEngine], so this service only draws the views.
  */
 class FloatingAssistantService : Service() {
@@ -48,12 +51,15 @@ class FloatingAssistantService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var engine: AssistantEngine
+    private lateinit var repository: AssistantRepository
     private lateinit var windowManager: WindowManager
 
     private var bubbleView: View? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var panelView: View? = null
     private var panelParams: WindowManager.LayoutParams? = null
+    private var pulseAnimator: ValueAnimator? = null
+    private var minimizeJob: Job? = null
 
     private var blockedStart = false
     private var statusView: TextView? = null
@@ -63,11 +69,15 @@ class FloatingAssistantService : Service() {
     private var inputField: EditText? = null
     private var micButton: TextView? = null
 
+    private var lastUiState: AssistantEngine.UiState = AssistantEngine.UiState.IDLE
+    private var lastAssistantState: AssistantState = AssistantState.IDLE
+
     private val density: Float by lazy { resources.displayMetrics.density }
 
     override fun onCreate() {
         super.onCreate()
         engine = AssistantEngine.getInstance(this)
+        repository = AssistantRepository.getInstance(this)
         windowManager = getSystemService(WindowManager::class.java)
         isRunning = true
         createNotificationChannel()
@@ -77,14 +87,14 @@ class FloatingAssistantService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            engine.repository.setFloatingEnabled(false)
+            repository.setFloatingEnabled(false)
             stopSelf()
             return START_NOT_STICKY
         }
         try {
             startForegroundCompat(createNotification())
         } catch (e: Exception) {
-            // Android 14 and newer can block a microphone service that starts in the background.
+            // Android 14 and newer can block a background service start.
             blockedStart = true
             stopSelf()
             return START_NOT_STICKY
@@ -93,15 +103,15 @@ class FloatingAssistantService : Service() {
             showPanel()
         }
         // Keep wake-word listening alive while the floating window runs in the background.
-        if (engine.repository.handsFreeEnabled.value && !engine.handsFreeActive.value &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        val micGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (repository.handsFreeEnabled.value && !engine.handsFreeActive.value && micGranted) {
             upgradeToMicrophoneService()
             engine.startHandsFree()
         }
-        if (!engine.repository.handsFreeEnabled.value || AssistantService.isRunning) {
-            engine.repository.setServiceIssue(ServiceIssue.NONE)
+        if (!repository.handsFreeEnabled.value || AssistantService.isRunning) {
+            repository.setServiceIssue(ServiceIssue.NONE)
         }
         return START_STICKY
     }
@@ -111,18 +121,63 @@ class FloatingAssistantService : Service() {
             engine.statusText.collect { updateViews() }
         }
         serviceScope.launch {
-            engine.uiState.collect { updateViews() }
-        }
-        serviceScope.launch {
             engine.messages.collect { updateViews() }
         }
         serviceScope.launch {
             engine.partialAnswer.collect { updateViews() }
         }
         serviceScope.launch {
+            engine.prompt.collect { updateViews() }
+        }
+        serviceScope.launch {
+            engine.uiState.collect { state ->
+                val previous = lastUiState
+                lastUiState = state
+                updateViews()
+                updatePulse()
+                if (state is AssistantEngine.UiState.IDLE &&
+                    previous !is AssistantEngine.UiState.IDLE &&
+                    engine.prompt.value == AssistantEngine.Prompt.None
+                ) {
+                    scheduleMinimize()
+                }
+            }
+        }
+        serviceScope.launch {
+            repository.assistantState.collect { state ->
+                val previous = lastAssistantState
+                lastAssistantState = state
+                updatePulse()
+                if (state == AssistantState.WAKE_LISTENING &&
+                    previous != AssistantState.WAKE_LISTENING &&
+                    engine.prompt.value == AssistantEngine.Prompt.None
+                ) {
+                    scheduleMinimize()
+                }
+            }
+        }
+        serviceScope.launch {
             engine.wakeEvents.collect {
                 // Wake word matched: open the panel. The engine starts listening next.
                 showPanel()
+            }
+        }
+    }
+
+    /** Minimizes the panel after a finished command, unless the user is typing or a question waits. */
+    private fun scheduleMinimize() {
+        if (panelView?.isAttachedToWindow != true) return
+        if (inputField?.hasFocus() == true) return
+        minimizeJob?.cancel()
+        minimizeJob = serviceScope.launch {
+            delay(900)
+            if (panelView?.isAttachedToWindow == true &&
+                inputField?.hasFocus() != true &&
+                engine.prompt.value == AssistantEngine.Prompt.None &&
+                (engine.uiState.value is AssistantEngine.UiState.IDLE ||
+                    repository.assistantState.value == AssistantState.WAKE_LISTENING)
+            ) {
+                showBubble()
             }
         }
     }
@@ -144,10 +199,30 @@ class FloatingAssistantService : Service() {
         }
     }
 
+    private fun panelBackground(color: Int, radius: Int): GradientDrawable {
+        return roundedBackground(color, radius).apply {
+            setStroke(dp(1), Color.parseColor("#3B3558"))
+        }
+    }
+
     private fun circularBackground(color: Int): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(color)
+        }
+    }
+
+    private fun orbBackground(): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            colors = intArrayOf(
+                Color.parseColor("#C4B5FD"),
+                Color.parseColor("#7C3AED"),
+                Color.parseColor("#1E1B4B")
+            )
+            gradientRadius = dp(34).toFloat()
+            setStroke(dp(2), Color.parseColor("#A78BFA"))
         }
     }
 
@@ -168,11 +243,12 @@ class FloatingAssistantService : Service() {
     }
 
     private fun showBubble() {
+        minimizeJob?.cancel()
         removePanel()
         val bubble = bubbleView ?: buildBubble().also { bubbleView = it }
         val params = bubbleParams ?: run {
             val (screenW, screenH) = screenSize()
-            val size = dp(56)
+            val size = dp(60)
             windowParams(size, size).apply {
                 x = screenW - size - dp(8)
                 y = screenH / 3
@@ -180,27 +256,39 @@ class FloatingAssistantService : Service() {
         }
         if (!bubble.isAttachedToWindow) {
             windowManager.addView(bubble, params)
+            bubble.alpha = 0f
+            bubble.scaleX = 0.8f
+            bubble.scaleY = 0.8f
+            bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
         }
+        updatePulse()
     }
 
     private fun showPanel() {
+        minimizeJob?.cancel()
         removeBubble()
         val panel = panelView ?: buildPanel().also { panelView = it }
         val (screenW, screenH) = screenSize()
-        val panelWidth = min(dp(320), screenW - dp(16))
+        val panelWidth = min(dp(320), screenW - dp(20))
         val params = panelParams ?: run {
             windowParams(panelWidth, WindowManager.LayoutParams.WRAP_CONTENT).apply {
                 x = (bubbleParams?.x ?: dp(8)).coerceIn(0, maxOf(0, screenW - panelWidth))
-                y = ((bubbleParams?.y ?: dp(96)) - dp(120)).coerceIn(dp(24), screenH / 2)
+                y = ((bubbleParams?.y ?: dp(96)) - dp(140)).coerceIn(dp(24), screenH / 2)
             }.also { panelParams = it }
         }
+        params.width = panelWidth
         if (!panel.isAttachedToWindow) {
             windowManager.addView(panel, params)
+            panel.alpha = 0f
+            panel.scaleX = 0.92f
+            panel.scaleY = 0.92f
+            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
         }
         updateViews()
     }
 
     private fun removeBubble() {
+        stopPulse()
         val view = bubbleView ?: return
         if (view.isAttachedToWindow) {
             try {
@@ -224,36 +312,82 @@ class FloatingAssistantService : Service() {
     }
 
     private fun buildBubble(): View {
-        val primary = ContextCompat.getColor(this, R.color.floating_primary)
-        val bubble = TextView(this).apply {
-            text = "🎤"
-            textSize = 20f
+        val orb = TextView(this).apply {
+            text = "🎙"
+            textSize = 21f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = circularBackground(primary)
-            elevation = dp(8).toFloat()
+            background = orbBackground()
+            elevation = dp(12).toFloat()
             contentDescription = getString(R.string.app_name)
         }
         val params = bubbleParams ?: run {
             val (screenW, screenH) = screenSize()
-            val size = dp(56)
+            val size = dp(60)
             windowParams(size, size).apply {
                 x = screenW - size - dp(8)
                 y = screenH / 3
             }.also { bubbleParams = it }
         }
-        makeDraggable(bubble, params) {
+        makeDraggable(orb, params) {
             showPanel()
-            val micGranted = ContextCompat.checkSelfPermission(
-                this, Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-            if (micGranted && !engine.handsFreeActive.value &&
-                engine.uiState.value == AssistantEngine.UiState.IDLE
-            ) {
-                engine.onMicPressed()
-            }
+            startListeningFromOrb()
         }
-        return bubble
+        return orb
+    }
+
+    private fun startListeningFromOrb() {
+        val micGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!micGranted) {
+            statusView?.text = getString(R.string.mic_permission_required)
+            return
+        }
+        if (!engine.handsFreeActive.value &&
+            engine.uiState.value is AssistantEngine.UiState.IDLE
+        ) {
+            upgradeToMicrophoneService()
+            engine.onMicPressed()
+        }
+    }
+
+    private fun startPulse(durationMs: Long) {
+        stopPulse()
+        val view = bubbleView ?: return
+        if (!view.isAttachedToWindow) return
+        pulseAnimator = ValueAnimator.ofFloat(1f, 1.08f).apply {
+            duration = durationMs
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener { animator ->
+                val value = animator.animatedValue as Float
+                view.scaleX = value
+                view.scaleY = value
+            }
+            start()
+        }
+    }
+
+    private fun stopPulse() {
+        pulseAnimator?.cancel()
+        pulseAnimator = null
+        bubbleView?.scaleX = 1f
+        bubbleView?.scaleY = 1f
+    }
+
+    private fun updatePulse() {
+        val view = bubbleView ?: return
+        if (!view.isAttachedToWindow) return
+        val duration = when {
+            engine.uiState.value is AssistantEngine.UiState.LISTENING -> 500L
+            engine.uiState.value is AssistantEngine.UiState.THINKING -> 700L
+            engine.uiState.value is AssistantEngine.UiState.SPEAKING -> 450L
+            else -> 1600L
+        }
+        if (pulseAnimator?.duration != duration) {
+            startPulse(duration)
+        }
     }
 
     private fun buildPanel(): View {
@@ -264,19 +398,26 @@ class FloatingAssistantService : Service() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBackground(surface, dp(20))
-            elevation = dp(10).toFloat()
+            background = panelBackground(surface, dp(24))
+            elevation = dp(12).toFloat()
             setPadding(dp(16), dp(12), dp(16), dp(16))
         }
 
-        // Header: title, minimize, close.
+        // Header: brand dot, title, minimize, close.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val dot = View(this).apply {
+            background = circularBackground(primary)
+            layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply {
+                marginEnd = dp(8)
+            }
+        }
         val title = TextView(this).apply {
-            text = getString(R.string.app_name)
-            textSize = 16f
+            text = getString(R.string.app_name).uppercase()
+            textSize = 14f
+            letterSpacing = 0.18f
             setTextColor(textColor)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -285,21 +426,22 @@ class FloatingAssistantService : Service() {
             text = "–"
             textSize = 22f
             setTextColor(mutedColor)
-            setPadding(dp(12), dp(2), dp(12), dp(2))
+            setPadding(dp(12), 0, dp(12), 0)
             contentDescription = getString(R.string.floating_minimize)
             setOnClickListener { showBubble() }
         }
         val close = TextView(this).apply {
             text = "✕"
-            textSize = 16f
+            textSize = 15f
             setTextColor(mutedColor)
-            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setPadding(dp(6), dp(2), dp(2), dp(2))
             contentDescription = getString(R.string.floating_close)
             setOnClickListener {
-                engine.repository.setFloatingEnabled(false)
+                repository.setFloatingEnabled(false)
                 stopSelf()
             }
         }
+        header.addView(dot)
         header.addView(title)
         header.addView(minimize)
         header.addView(close)
@@ -307,7 +449,7 @@ class FloatingAssistantService : Service() {
 
         // Status line.
         val status = TextView(this).apply {
-            textSize = 13f
+            textSize = 12f
             setTextColor(mutedColor)
             setPadding(0, dp(4), 0, dp(4))
         }
@@ -316,7 +458,7 @@ class FloatingAssistantService : Service() {
 
         // Streaming answer while the AI thinks.
         val partial = TextView(this).apply {
-            textSize = 13f
+            textSize = 12f
             setTextColor(mutedColor)
             visibility = View.GONE
             setPadding(0, 0, 0, dp(4))
@@ -345,7 +487,7 @@ class FloatingAssistantService : Service() {
         }
         val no = quickButton(
             getString(R.string.floating_no),
-            Color.argb(28, 0, 0, 0),
+            Color.parseColor("#1F1835"),
             textColor
         ) {
             engine.submitText("no")
@@ -369,7 +511,7 @@ class FloatingAssistantService : Service() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND
             isSingleLine = true
-            background = roundedBackground(Color.argb(18, 0, 0, 0), dp(18))
+            background = roundedBackground(Color.parseColor("#1A1830"), dp(18))
             setPadding(dp(12), dp(8), dp(12), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { showKeyboard(this) }
@@ -401,14 +543,14 @@ class FloatingAssistantService : Service() {
         inputRow.addView(send)
         root.addView(inputRow)
 
-        // Mic button.
+        // Mic orb button.
         val mic = TextView(this).apply {
-            text = "🎤"
+            text = "🎙"
             textSize = 22f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = circularBackground(primary)
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply {
+            background = orbBackground()
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
             contentDescription = getString(R.string.mic_button)
@@ -419,10 +561,10 @@ class FloatingAssistantService : Service() {
 
         val params = panelParams ?: run {
             val (screenW, screenH) = screenSize()
-            val panelWidth = min(dp(320), screenW - dp(16))
+            val panelWidth = min(dp(320), screenW - dp(20))
             windowParams(panelWidth, WindowManager.LayoutParams.WRAP_CONTENT).apply {
                 x = (bubbleParams?.x ?: dp(8)).coerceIn(0, maxOf(0, screenW - panelWidth))
-                y = ((bubbleParams?.y ?: dp(96)) - dp(120)).coerceIn(dp(24), screenH / 2)
+                y = ((bubbleParams?.y ?: dp(96)) - dp(140)).coerceIn(dp(24), screenH / 2)
             }.also { panelParams = it }
         }
         makeDraggable(header, params, onTap = null)
@@ -631,7 +773,7 @@ class FloatingAssistantService : Service() {
         val micGranted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
-        val wantsMic = engine.repository.handsFreeEnabled.value && micGranted
+        val wantsMic = repository.handsFreeEnabled.value && micGranted
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val type = if (wantsMic) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
@@ -649,6 +791,9 @@ class FloatingAssistantService : Service() {
     /** Adds the microphone service type on Android 14+ before Arc listens from the overlay. */
     private fun upgradeToMicrophoneService() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
         try {
             startForeground(
                 notificationId,
@@ -699,6 +844,7 @@ class FloatingAssistantService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        minimizeJob?.cancel()
         if (engine.uiState.value is AssistantEngine.UiState.LISTENING && !engine.handsFreeActive.value) {
             engine.onMicPressed()
         }
@@ -707,9 +853,9 @@ class FloatingAssistantService : Service() {
         serviceScope.cancel()
         // If the floating window is still wanted, the system stopped this service.
         if (blockedStart) {
-            engine.repository.setServiceIssue(ServiceIssue.REBOOT_FAILED)
-        } else if (engine.repository.floatingEnabled.value) {
-            engine.repository.setServiceIssue(ServiceIssue.STOPPED)
+            repository.setServiceIssue(ServiceIssue.REBOOT_FAILED)
+        } else if (repository.floatingEnabled.value) {
+            repository.setServiceIssue(ServiceIssue.STOPPED)
         }
     }
 

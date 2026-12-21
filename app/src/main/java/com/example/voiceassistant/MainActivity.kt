@@ -12,9 +12,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,8 +45,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -62,11 +64,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.voiceassistant.ui.ArcHomeScreen
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -112,9 +117,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ArchTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF0B0814),
+                                    Color(0xFF07070C),
+                                    Color(0xFF05050A)
+                                )
+                            )
+                        )
                 ) {
                     VoiceAssistantApp(viewModel)
                 }
@@ -152,27 +166,44 @@ fun VoiceAssistantApp(viewModel: VoiceViewModel) {
     var settingsUnlocked by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_name).uppercase(),
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 6.sp
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = Color(0xFFC4B5FD)
+                ),
                 actions = {
-                    Button(onClick = {
-                        showSettings = !showSettings
-                        showSetup = false
-                        if (!showSettings) settingsUnlocked = false
-                    }) {
-                        Text(
-                            stringResource(
-                                if (showSettings) R.string.title_chat else R.string.title_settings
-                            )
-                        )
+                    if (showSettings) {
+                        Button(onClick = {
+                            showSettings = false
+                            showSetup = false
+                            settingsUnlocked = false
+                        }) {
+                            Text(stringResource(R.string.title_chat))
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
         if (!showSettings) {
-            VoiceAssistantScreen(viewModel, Modifier.padding(paddingValues))
+            ArcHomeScreen(
+                viewModel = viewModel,
+                modifier = Modifier.padding(paddingValues),
+                onOpenSettings = {
+                    showSettings = true
+                    showSetup = false
+                    settingsUnlocked = false
+                }
+            )
         } else if (lockEnabled && !settingsUnlocked) {
             SettingsLockScreen(
                 viewModel = viewModel,

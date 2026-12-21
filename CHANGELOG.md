@@ -12,6 +12,9 @@ All notable changes to Arc are listed here. The format follows [Keep a Changelog
 - App opening for Spotify, YouTube Music, Instagram, Gmail, Maps, and the Camera app, with launch checks.
 - Hindi time words for alarms and reminders: `baje`, `subah`, `dopahar`, `shaam`, `raat`.
 - Dark violet and charcoal futuristic theme.
+- Animated home screen orb with Idle, Listening, Thinking, and Speaking states, a compact conversation preview, and an expandable clean conversation view.
+- Floating window is now a compact draggable circular orb. Tap it to open the conversation panel. The panel minimizes by itself after a command.
+- Contact lookup by relation words such as "father", "mummy", and "didi".
 
 ### Changed
 - Gemini replies now use the user's name, personality, and same-language instructions.

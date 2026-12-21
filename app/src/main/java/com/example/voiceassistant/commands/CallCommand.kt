@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.ContactsContract
 
 class CallCommand : Command {
 
@@ -67,31 +66,8 @@ class CallCommand : Command {
         }
     }
 
-    private fun findContacts(context: Context, query: String): List<Pair<String, String>> {
-        val contacts = mutableListOf<Pair<String, String>>()
-        val cursor = context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER
-            ),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$query%"),
-            null
-        )
-        cursor?.use {
-            while (it.moveToNext()) {
-                val name = it.getString(
-                    it.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                )
-                val number = it.getString(
-                    it.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                )
-                if (!number.isNullOrBlank()) contacts.add(name to number)
-            }
-        }
-        return contacts.distinctBy { it.second }
-    }
+    private fun findContacts(context: Context, query: String): List<Pair<String, String>> =
+        ContactLookup.find(context, query)
 
     private fun dial(number: String, label: String, context: Context): CommandResult {
         val intent = Intent(Intent.ACTION_DIAL).apply {

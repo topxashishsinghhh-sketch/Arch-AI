@@ -82,6 +82,17 @@ class MultilingualCommandTest {
     }
 
     @Test
+    fun matchesContactRelations() {
+        assertEquals(listOf("father", "dad", "papa", "pita", "pitaji"), ContactRelations.aliasesFor("papa"))
+        assertTrue(ContactRelations.matchesRelation("father", "papa"))
+        assertTrue(ContactRelations.matchesRelation("Mother", "mummy"))
+        assertTrue(ContactRelations.matchesRelation("sister", "didi"))
+        assertFalse(ContactRelations.matchesRelation("friend", "father"))
+        assertNull(ContactRelations.aliasesFor("Rahul"))
+        assertTrue(ContactRelations.matchesRelation("Rahul", "rahul"))
+    }
+
+    @Test
     fun wakeWordMatcherAcceptsHindiScript() {
         assertTrue(WakeWordMatcher.matches("हे आर्क", "Arc"))
         assertTrue(WakeWordMatcher.matches("आर्क", "Arc"))
