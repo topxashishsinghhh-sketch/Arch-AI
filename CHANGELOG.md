@@ -2,7 +2,7 @@
 
 All notable changes to Arc are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-21
 
 ### Added
 - Hindi and Hinglish command support: `kholo`, `sunao`, `chalao`, `lagao`, `call karo`, and Devanagari command words.

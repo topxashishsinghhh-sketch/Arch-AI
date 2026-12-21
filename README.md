@@ -8,12 +8,14 @@ It listens to your voice, runs phone commands, and answers questions with the Go
 - Push-to-talk and hands-free mode share one assistant and one chat history.
 - Voice input with Android `SpeechRecognizer` and spoken replies with Text-to-Speech.
 - Wake word "Hey Arc" (default). Works on-device; Porcupine is optional.
+- English, Hindi, and Hinglish commands.
 - AI answers from Gemini, streamed live.
-- Phone commands: open apps and sites, calls (dialer), SMS, alarms, timers, reminders, flashlight, volume, brightness, Do Not Disturb, navigation, YouTube search.
-- Floating panel with typed input and Yes/No quick replies.
+- Phone commands: open apps (Spotify, YouTube Music, YouTube, Instagram, WhatsApp, Chrome, Gmail, Maps, Camera), music search, calls (dialer), SMS, alarms, timers, reminders, flashlight, volume, brightness, Do Not Disturb, navigation, YouTube search.
+- Futuristic dark home screen with an animated AI orb and clean conversation view.
+- Floating circular orb with an expandable panel, typed input, Yes/No quick replies, and auto-minimize.
 - Setup Check screen lists all permissions and accesses with fix and test buttons.
-- Settings: encrypted Gemini key, optional PIN lock, wake word name, history, and "Delete All My Data".
-- Light and dark theme. TalkBack labels. Strings ready for translation.
+- Settings: encrypted Gemini key, optional PIN lock, wake word name, preferred name, language, personality, voice speed and volume, preferred music app, favourite music, history, and "Delete All My Data".
+- Dark violet theme. TalkBack labels. Strings ready for translation.
 
 ## Requirements
 
@@ -64,6 +66,6 @@ Release signing: create `keystore.properties` in the project root with `storeFil
 ## Notes
 
 - Use a physical device for testing. Emulator microphones are unreliable.
-- App ID: `com.arch.assistant`. Version 1.2.4.
+- App ID: `com.arch.assistant`. Version 2.0.0.
 - Android 13 and newer need notification permission for reminders.
 - Android 14 and newer limit background microphone services. If blocked after reboot, Arc shows a "Restart Arc" button.
